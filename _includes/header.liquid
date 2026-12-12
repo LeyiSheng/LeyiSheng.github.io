@@ -1,23 +1,12 @@
 <header>
   <!-- Nav Bar -->
-  <nav id="navbar" class="navbar navbar-light navbar-expand-sm {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}" role="navigation">
+  <nav id="navbar" class="navbar navbar-light navbar-expand-md {% if site.navbar_fixed %}fixed-top{% else %}sticky-top{% endif %}" role="navigation">
     <div class="container">
-      {% if page.permalink != '/' %}
-        <a class="navbar-brand title font-weight-lighter" href="{{ site.baseurl }}/">
-          {% if site.title == 'blank' %}
-            <span class="font-weight-bold">
-              {{- site.first_name -}}
-              {% if site.middle_name %} {{ site.middle_name }}{% endif %}
-              {% if site.last_name %} {{ site.last_name }}{% endif %}
-            </span>
-          {% else %}
-            {{- site.title -}}
-          {% endif %}
-        </a>
-      {% elsif site.enable_navbar_social %}
-        <!-- Social Icons -->
-        <div class="navbar-brand social">{% social_links %}</div>
-      {% endif %}
+      <a class="navbar-brand" href="{{ '/' | relative_url }}">
+        <img src="{{ '/assets/img/favicon.svg' | relative_url }}" alt="" width="32" height="32">
+        {{ site.first_name }}
+        {{ site.last_name }}
+      </a>
       <!-- Navbar Toggle -->
       <button
         class="navbar-toggler collapsed ml-auto"
@@ -36,24 +25,24 @@
 
       <div class="collapse navbar-collapse text-right" id="navbarNav">
         <ul class="navbar-nav ml-auto flex-nowrap">
-          {% for page in site.pages %}
-            {% if page.permalink == '/' %} {% assign about_title = page.title %} {% endif %}
-          {% endfor %}
-
-          <!-- About -->
           <li class="nav-item {% if page.permalink == '/' %}active{% endif %}">
-            <a class="nav-link" href="{{ '/' | relative_url }}">
-              {{- about_title }}
+            <a
+              class="nav-link"
+              id="about-nav"
+              href="{{ '/' | relative_url }}"
               {% if page.permalink == '/' %}
-                <span class="sr-only">(current)</span>
+                aria-current="page"
               {% endif %}
-            </a>
+              >About</a
+            >
           </li>
-
           <!-- Other pages -->
           {% assign sorted_pages = site.pages | sort: 'nav_order' %}
           {% for p in sorted_pages %}
             {% if p.nav and p.autogen == null %}
+              {% if p.permalink == '/cv/' %}
+                <li class="nav-item"><a id="projects-nav" href="{{ '/' | relative_url }}#projects" class="nav-link">Projects</a></li>
+              {% endif %}
               {% if p.dropdown %}
                 {% assign has_active_child = false %}
                 {% for child in p.children %}
@@ -93,7 +82,7 @@
                 </li>
               {% else %}
                 {% assign parent_link = p.permalink | remove: 'index.html' %}
-                <li class="nav-item {% if page.url contains parent_link %}active{% endif %}">
+                <li class="nav-item {% if page.url contains parent_link or p.permalink == '/publications/' and page.research_order %}active{% endif %}">
                   {%- if p.permalink contains '://' -%}
                     {%- assign url = p.permalink -%}
                   {%- elsif p.permalink contains '/blog/' -%}
@@ -114,18 +103,17 @@
           {% if site.search_enabled %}
             <!-- Search -->
             <li class="nav-item">
-              <button id="search-toggle" title="Search" onclick="openSearchModal()">
-                <span class="nav-link">ctrl k <i class="ti ti-search"></i></span>
+              <button id="search-toggle" aria-label="Search" title="Search (Ctrl / ⌘ K)" onclick="openSearchModal()">
+                <i class="ti ti-search" aria-hidden="true"></i>
               </button>
             </li>
           {% endif %}
           {% if site.enable_darkmode %}
-            <!-- Toogle theme mode -->
+            <!-- Toggle theme mode -->
             <li class="toggle-container">
-              <button id="light-toggle" title="Change theme">
-                <i class="ti ti-sun-moon" id="light-toggle-system"></i>
-                <i class="ti ti-moon-filled" id="light-toggle-dark"></i>
-                <i class="ti ti-sun-filled" id="light-toggle-light"></i>
+              <button id="light-toggle" title="Change theme" aria-label="Change theme">
+                <i class="ti ti-moon only-light" aria-hidden="true"></i>
+                <i class="ti ti-sun only-dark" aria-hidden="true"></i>
               </button>
             </li>
           {% endif %}

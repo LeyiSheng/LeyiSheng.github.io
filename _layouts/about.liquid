@@ -1,82 +1,78 @@
 ---
 layout: default
 ---
-<div class="post">
-  <header class="post-header">
-    <h1 class="post-title">
-      {% if site.title == 'blank' %}
-        <span class="font-weight-bold">
-          {{- site.first_name -}}
-          {% if site.middle_name %} {{ site.middle_name }}{% endif %}
-          {{ site.last_name -}}
-        </span>
-      {% else %}
-        {{ site.title }}
-      {% endif %}
-    </h1>
-    <p class="desc">{{ page.subtitle }}</p>
-  </header>
+{% assign socials = site.data.socials %}
+{% capture full_name %}{{ site.first_name }}{% if site.middle_name %} {{ site.middle_name }}{% endif %} {{ site.last_name }}{% endcapture %}
+<div class="home">
+  <section class="intro" aria-labelledby="name">
+    <header>
+      <h1 id="name">
+        {{ full_name -}}
+        <span aria-hidden="true">.</span>
+      </h1>
+      <p class="position">{{ page.subtitle }}</p>
+    </header>
+    <div class="portrait">
+      {% assign photo = page.profile.image | prepend: 'assets/img/' %}
+      {% include figure.liquid path=photo alt=full_name sizes="(max-width: 700px) 92px, 180px" loading="eager" cache_bust=true %}
+      <p>
+        <i class="ti ti-map-pin" aria-hidden="true"></i> {{ page.profile.location }}
+        <span>·</span> {{ page.profile.pronouns }}
+      </p>
+    </div>
+    <div class="bio">{{ content }}</div>
+    <ul class="interests" aria-label="Research interests">
+      {% for interest in page.interests %}
+        <li>{{ interest | escape }}</li>
+      {% endfor %}
+    </ul>
+    <div class="contacts">
+      <a href="mailto:{{ socials.email }}"><i class="ti ti-mail" aria-hidden="true"></i>Email</a>
+      <a href="https://scholar.google.com/citations?user={{ socials.scholar_userid }}"
+        ><i class="fa-brands fa-google-scholar" aria-hidden="true"></i>Google Scholar</a
+      >
+      <a href="https://github.com/{{ socials.github_username }}"><i class="fa-brands fa-github" aria-hidden="true"></i>GitHub</a>
+      <a href="https://orcid.org/{{ socials.orcid_id }}"><i class="fa-brands fa-orcid" aria-hidden="true"></i>ORCID</a>
+      <a href="{{ socials.cv_pdf | relative_url }}"><i class="ti ti-file-text" aria-hidden="true"></i>CV</a>
+    </div>
+  </section>
 
-  <article>
-    {% if page.profile %}
-      <div class="profile home-profile float-{% if page.profile.align == 'left' %}left{% else %}right{% endif %}">
-        {% if page.profile.image %}
-          {% assign profile_image_path = page.profile.image | prepend: 'assets/img/' %}
-          {% if page.profile.image_circular %}
-            {% assign profile_image_class = 'img-fluid z-depth-1 rounded-circle' %}
-          {% else %}
-            {% assign profile_image_class = 'img-fluid z-depth-1
-      rounded' %}
-          {% endif %}
-          {% capture sizes %}(min-width: 576px) 180px, 150px{% endcapture %}
-          {%
-            include figure.liquid loading="eager" path=profile_image_path class=profile_image_class sizes=sizes alt=page.profile.image
-            cache_bust=true
-          %}
-        {% endif %}
-        {% if page.profile.more_info %}
-          <div class="more-info">{{ page.profile.more_info }}</div>
-        {% endif %}
-      </div>
-    {% endif %}
+  <section aria-labelledby="research">
+    <div class="section-heading">
+      <h2 id="research">Selected research</h2>
+      <a href="{{ '/publications/' | relative_url }}">All publications <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="research-grid">
+      {% assign papers = site.pages | where_exp: 'p', 'p.research_order' | sort: 'research_order' %}
+      {% for paper in papers %}
+        <a class="research-item" href="{{ paper.url | relative_url }}">
+          <img src="{{ paper.cover | prepend: '/assets/img/research/' | relative_url }}" alt="" width="600" height="276">
+          <div>
+            <h3>
+              {{ paper.short_title }}
+              <i class="ti ti-arrow-up-right" aria-hidden="true"></i>
+            </h3>
+            <p>{{ paper.summary }}</p>
+          </div>
+        </a>
+      {% endfor %}
+    </div>
+  </section>
 
-    <div class="clearfix">{{ content }}</div>
-
-    <!-- News -->
-    {% if page.announcements and page.announcements.enabled %}
-      <h2>
-        <a href="{{ '/news/' | relative_url }}" style="color: inherit">news</a>
-      </h2>
-      {% include news.liquid limit=true %}
-    {% endif %}
-
-    <!-- Latest posts -->
-    {% if page.latest_posts and page.latest_posts.enabled %}
-      <h2>
-        <a href="{{ '/blog/' | relative_url }}" style="color: inherit">latest posts</a>
-      </h2>
-      {% include latest_posts.liquid %}
-    {% endif %}
-
-    <!-- Selected papers -->
-    {% if page.selected_papers %}
-      <h2>
-        <a href="{{ '/publications/' | relative_url }}" style="color: inherit">selected publications</a>
-      </h2>
-      {% include selected_papers.liquid %}
-    {% endif %}
-
-    <!-- Social -->
-    {% if page.social %}
-      <div class="social">
-        <div class="contact-icons">{% social_links %}</div>
-
-        <div class="contact-note">{{ site.contact_note }}</div>
-      </div>
-    {% endif %}
-
-    {% if site.newsletter and site.newsletter.enabled and site.footer_fixed %}
-      {% include newsletter.liquid center=true %}
-    {% endif %}
-  </article>
+  <section id="projects" aria-labelledby="project-title">
+    <div class="section-heading">
+      <h2 id="project-title">Open-source projects</h2>
+      <a href="https://github.com/{{ socials.github_username }}?tab=repositories">GitHub <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a>
+    </div>
+    {% for project in page.projects %}
+      <a href="{{ project.url }}" class="project-link">
+        <i class="ti ti-{{ project.icon }}" aria-hidden="true"></i>
+        <div>
+          <h3>{{ project.title }}</h3>
+          <p>{{ project.description }}</p>
+        </div>
+        <i class="ti ti-arrow-up-right" aria-hidden="true"></i>
+      </a>
+    {% endfor %}
+  </section>
 </div>

@@ -7,7 +7,7 @@ const ninja = document.querySelector('ninja-keys');
 // add the home and posts menu items
 ninja.data = [
   {%- for page in site.pages -%}
-    {%- if page.permalink == '/' -%}{%- assign about_title = page.title | strip -%}{%- endif -%}
+    {%- if page.permalink == '/' -%}{%- assign about_title = page.title | strip -%}{%- assign projects = page.projects -%}{%- endif -%}
   {%- endfor -%}
   {
     id: "nav-{{ about_title | slugify }}",
@@ -50,6 +50,30 @@ ninja.data = [
           },
         },
       {%- endif -%}
+    {%- endif -%}
+  {%- endfor -%}
+  {
+    id: "nav-projects",
+    title: "Projects",
+    section: "Navigation",
+    handler: () => { window.location.href = "{{ '/' | relative_url }}#projects"; },
+  },
+  {%- for project in projects -%}
+    {
+      id: "project-{{ project.title | slugify }}",
+      title: {{ project.title | jsonify }},
+      section: "Projects",
+      handler: () => { window.location.href = {{ project.url | jsonify }}; },
+    },
+  {%- endfor -%}
+  {%- for paper in site.pages -%}
+    {%- if paper.research_order -%}
+      {
+        id: "paper-{{ paper.short_title | slugify }}",
+        title: {{ paper.title | jsonify }},
+        section: "Publications",
+        handler: () => { window.location.href = {{ paper.url | relative_url | jsonify }}; },
+      },
     {%- endif -%}
   {%- endfor -%}
   {%- if site.posts_in_search -%}

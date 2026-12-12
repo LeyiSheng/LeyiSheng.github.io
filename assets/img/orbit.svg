@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 370 268">
+  <defs>
+    <ellipse id="ring" cx="185" cy="134" rx="164" ry="74"/>
+    <g id="set">
+      <use href="#ring" transform="rotate(0 185 134)"/>
+      <use href="#ring" transform="rotate(2 185 134)"/>
+      <use href="#ring" transform="rotate(4 185 134)"/>
+      <use href="#ring" transform="rotate(6 185 134)"/>
+      <use href="#ring" transform="rotate(8 185 134)"/>
+      <use href="#ring" transform="rotate(10 185 134)"/>
+      <use href="#ring" transform="rotate(12 185 134)"/>
+    </g>
+  </defs>
+  <g fill="none" stroke="#ed669a" stroke-width=".74" opacity=".43">
+    <use href="#set" transform="rotate(-37 185 134)"/>
+    <use href="#set" transform="rotate(-23 185 134)"/>
+    <use href="#set" transform="rotate(-9 185 134)"/>
+    <use href="#set" transform="rotate(5 185 134)"/>
+  </g>
+  <g fill="#eb4788">
+    <circle cx="50" cy="95" r="4"/>
+    <circle cx="307" cy="48" r="5.5"/>
+    <circle cx="322" cy="181" r="3"/>
+    <circle cx="93" cy="237" r="3.5"/>
+  </g>
+</svg>

@@ -4,26 +4,56 @@ const ninja = document.querySelector('ninja-keys');
 // add the home and posts menu items
 ninja.data = [{
     id: "nav-about",
-    title: "about",
+    title: "About",
     section: "Navigation",
     handler: () => {
       window.location.href = "/";
     },
   },{id: "nav-publications",
-          title: "publications",
+          title: "Publications",
           description: "Research on AI safety, AI for safety, multimodal security, and image protection.",
           section: "Navigation",
           handler: () => {
             window.location.href = "/publications/";
           },
         },{id: "nav-cv",
-          title: "cv",
+          title: "CV",
           description: "",
           section: "Navigation",
           handler: () => {
             window.location.href = "/cv/";
           },
         },{
+    id: "nav-projects",
+    title: "Projects",
+    section: "Navigation",
+    handler: () => { window.location.href = "/#projects"; },
+  },{
+      id: "project-dreamer-agent",
+      title: "Dreamer Agent",
+      section: "Projects",
+      handler: () => { window.location.href = "https://github.com/LeyiSheng/dreamer-agent"; },
+    },{
+      id: "project-tiktok-link-scraper",
+      title: "TikTok Link Scraper",
+      section: "Projects",
+      handler: () => { window.location.href = "https://github.com/LeyiSheng/tiktok_link_scraper"; },
+    },{
+        id: "paper-ip-bench",
+        title: "IP-Bench: Benchmark for Image Protection Methods in Image-to-Video Generation Scenarios",
+        section: "Publications",
+        handler: () => { window.location.href = "/publication/2026-04-03-IPBench.html"; },
+      },{
+        id: "paper-pixjail",
+        title: "PixJail: Self-Evolving Paper-to-Pipeline Reproduction for Text-to-Image Jailbreak Evaluation",
+        section: "Publications",
+        handler: () => { window.location.href = "/publication/2026-06-23-PixJail.html"; },
+      },{
+        id: "paper-stego-battlefield",
+        title: "Stego Battlefield: Evaluating Image Steganography Attacks and Steganalysis Defenses",
+        section: "Publications",
+        handler: () => { window.location.href = "/publication/2026-05-04-Stego.html"; },
+      },{
         id: 'social-cv',
         title: 'CV',
         section: 'Socials',

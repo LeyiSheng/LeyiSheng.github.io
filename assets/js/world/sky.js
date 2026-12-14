@@ -1,6 +1,8 @@
 import * as T from "./three.module.min.js";
 import { randomizer, group, pole, at, rock, part, bake, tau } from "./kit.js";
 
+import { skyDome, starField } from "./starlight.js";
+
 function balloon(x, y, z, s) {
   const raw = new T.Group();
   const panels = 16;
@@ -41,26 +43,7 @@ function balloon(x, y, z, s) {
 export function sky(scene) {
   const rng = randomizer(317);
   // Gradient sky follows world elevation as the camera tilts.
-  const dome = new T.Mesh(
-    new T.SphereGeometry(110, 32, 20),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      uniforms: { night: { value: 0 } },
-      vertexShader: `varying vec3 vDir;
-      void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `varying vec3 vDir;uniform float night;
-      void main(){
-        vec3 d=normalize(vDir);
-        float h=smoothstep(-.65,.08,d.y);
-        float glow=pow(max(0.,dot(d,normalize(vec3(-.8,.17,-1.)))),6.);
-        vec3 day=mix(vec3(.99,.83,.84),vec3(.29,.69,.98),h);
-        day=mix(day,vec3(.72,.91,1.),.67*exp(-36.*pow(abs(d.y+.31),2.)));
-        vec3 dusk=mix(vec3(.31,.23,.53),vec3(.019,.039,.16),h);
-        gl_FragColor=vec4(mix(day+glow*vec3(.2,.08,0.),dusk+glow*vec3(.085,.06,.13),night),1.);
-      }`,
-    })
-  );
+  const dome = skyDome();
   scene.add(dome);
   const clouds = new T.Group();
   for (let i = 0; i < 51; i++) {
@@ -134,17 +117,10 @@ export function sky(scene) {
     return m;
   }
 
-  const positions = [];
-  for (let i = 0; i < 1960; i++) {
-    const p = new T.Vector3(rng(-1, 1), rng(-1, 1), rng(-1, 1)).normalize().multiplyScalar(90);
-    positions.push(...p.toArray());
-  }
-  const space = new T.BufferGeometry();
-  space.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-  const stars = new T.Points(space, new T.PointsMaterial({ size: 0.27, transparent: true, depthWrite: false, fog: false, color: 0xfff7e2 }));
+  const stars = starField();
   scene.add(stars);
-  const moon = part(scene, new T.SphereGeometry(4, 32, 20), new T.MeshBasicMaterial({ color: 0xfff2c1, fog: false }), -35, -1, -65);
-  const halo = glow(scene, 0xffba8b, -35, -1, -65, 26);
+  const moon = part(scene, new T.SphereGeometry(4, 32, 20), new T.MeshBasicMaterial({ color: 0xfff2c1, fog: false }), -19, 4, -65);
+  const halo = glow(scene, 0xffba8b, -19, 4, -65, 26);
   const ambient = new T.HemisphereLight(0xfff6ff, 0xffd5e4, 1.91);
   const sun = at(scene, new T.DirectionalLight(0xffedc9, 2.06), -15, 25, 12);
   scene.add(ambient);
@@ -156,17 +132,19 @@ export function sky(scene) {
   sun.shadow.bias = -0.00038;
   sun.shadow.normalBias = 0.036;
   scene.fog = new T.Fog(0xbde6fb, 25, 102);
-  const tones = [0xbde6fb, 0x413d80, 0xfff6ff, 0x829deb, 0xffd5e4, 0x90629e, 0xffedc9, 0x9caeff].map((c) => new T.Color(c));
+  const tones = [0xbde6fb, 0x413d80, 0xfff6ff, 0x96b9ff, 0xffd5e4, 0x997aba, 0xffedc9, 0x9caeff].map((c) => new T.Color(c));
   function update(camera, t, night) {
     dome.position.copy(camera.position);
     stars.position.copy(camera.position);
     dome.material.uniforms.night.value = night;
-    stars.material.opacity = night * 0.96;
+    stars.visible = night > 0.001;
+    stars.material.uniforms.night.value = night;
+    stars.material.uniforms.time.value = dome.material.uniforms.time.value = t;
     moon.visible = night > 0.33;
     halo.material.opacity = night * 0.85;
     ambient.color.lerpColors(tones[2], tones[3], night);
     ambient.groundColor.lerpColors(tones[4], tones[5], night);
-    ambient.intensity = 1.76 - 0.81 * night;
+    ambient.intensity = 1.76 - 0.62 * night;
     sun.color.lerpColors(tones[6], tones[7], night);
     sun.intensity = 2.04 - 0.98 * night;
     scene.fog.color.lerpColors(tones[0], tones[1], night);

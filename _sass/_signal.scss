@@ -378,7 +378,9 @@
     justify-content: flex-start;
   }
   .signal-lab .signal-probe {
-    display: none;
+    order: 3;
+    flex-basis: 100%;
+    justify-content: center;
   }
   .signal-teaser {
     gap: 12px;
@@ -455,6 +457,7 @@
     }
     #signal-message {
       height: 44px;
+      font-size: 16px;
     }
     .signal-dock > div:not(.signal-probe),
     .signal-test .signal-modes {
@@ -472,5 +475,12 @@
     .signal-modes button {
       min-height: 38px;
     }
+  }
+}
+
+@media (max-width: 360px) {
+  .signal-lab .signal-note {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

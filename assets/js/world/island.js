@@ -2,6 +2,7 @@ import * as T from "./three.module.min.js";
 import { randomizer, group, at, box, pole, rock, triangles, beam, lit, bake, tau } from "./kit.js";
 import { observatory } from "./observatory.js";
 import { workshop, lighthouse } from "./houses.js";
+import { garden } from "./garden.js";
 
 export const places = [
   { id: "papers", x: 0, z: -4, r: 2.48, h: 6.85, angle: -0.1, model: observatory },
@@ -99,7 +100,7 @@ function terrain(root, rng) {
   }
 }
 
-function path(root, rng, coords) {
+function path(root, rng, coords, paving) {
   const curve = new T.CatmullRomCurve3(coords.map(([x, z]) => new T.Vector3(x, 0, z)));
   const steps = Math.ceil(curve.getLength() / 0.47);
   for (let i = 0; i <= steps; i++) {
@@ -107,6 +108,7 @@ function path(root, rng, coords) {
       { x, z } = curve.getPointAt(t),
       v = curve.getTangentAt(t);
     const a = Math.atan2(v.x, v.z);
+    paving.push([x, z]);
     for (let k = -1; k <= 1; k++) {
       const d = k * rng(0.39, 0.47);
       const px = x + d * Math.cos(a),
@@ -200,8 +202,9 @@ export function buildIsland(scene) {
     model.rotation.y = p.angle;
     p.door = [p.x + Math.sin(p.angle) * (p.r + 0.58), p.z + Math.cos(p.angle) * (p.r + 0.58)];
   }
-  path(root, rng, [places[0].door, [-0.95, 0.7], [0.18, 3.21], [-0.5, 5.94], [-1.45, 9.3]]);
-  path(root, rng, [places[1].door, [-4.4, 4.35], [-2.4, 4.05], [0, 3.4], [2.43, 1.83], [4.54, 1.3], places[2].door]);
+  const paving = [];
+  path(root, rng, [places[0].door, [-0.95, 0.7], [0.18, 3.21], [-0.5, 5.94], [-1.45, 9.3]], paving);
+  path(root, rng, [places[1].door, [-4.4, 4.35], [-2.4, 4.05], [0, 3.4], [2.43, 1.83], [4.54, 1.3], places[2].door], paving);
   const trees = [
     [-9.1, -2, 3.4],
     [-8.6, -4, 2.2],
@@ -229,35 +232,14 @@ export function buildIsland(scene) {
     [-3.76, 0.9, 1.8],
   ];
   for (const [x, z, h] of trees) tree(root, x, ground(x, z) - 0.1, z, h, rng);
-  for (const [x, z, h] of [
+  const cherries = [
     [-3.9, -1.7, 3.2],
     [3.92, -2.6, 3.54],
     [-8.89, 2.11, 3.35],
     [6.62, 5.64, 2.93],
     [-4.08, 7.69, 2.1],
-  ])
-    tree(root, x, ground(x, z) - 0.16, z, h, rng, true);
-  // Grass tufts, buttercups and tiny coral flowers across the hillside.
-  const petals = [0xffed9c, 0xff5a59, 0xfffcdf, 0xff9aae];
-  for (let i = 0; i < 172; i++) {
-    const x = rng(-11, 11),
-      z = rng(-10, 10);
-    if (
-      !onLand(x, z) ||
-      places.some((p) => Math.hypot(p.x - x, p.z - z) < p.r) ||
-      (x > 1.6 && x < 6 && z > 2.2) ||
-      (z > 1 && z < 5 && Math.abs(x) < 2)
-    )
-      continue;
-    const flower = i % 3;
-    for (let j = 0; j < 3; j++) {
-      const xx = x + rng(-0.33, 0.33),
-        zz = z + rng(-0.32, 0.32),
-        y = ground(xx, zz);
-      pole(root, 0x619837, xx, y + 0.11, zz, 0.046, 0.29, 0.009, 4).rotation.z = rng(-0.6, 0.6);
-      if (flower) rock(root, petals[i % 4], xx, y + 0.265, zz, 0.095, 0.081, 0.095);
-    }
-  }
+  ];
+  for (const [x, z, h] of cherries) tree(root, x, ground(x, z) - 0.16, z, h, rng, true);
   // Wooden fences, lamp posts, a lookout platform and signal flag.
   for (const [x, z, len, angle] of [
     [-8.6, 4.8, 3.1, 0.14],
@@ -301,10 +283,13 @@ export function buildIsland(scene) {
   pole(small, 0x9cb958, 0, -0.21, 0, 2.82, 0.43, moonlet.r, 12);
   pole(small, 0x8b6260, 0, -1.31, 0, 1.9, 1.85, 2.79, 12);
   pole(small, 0x56415d, 0, -3.42, 0, 0.11, 2.53, 2, 11);
-  tree(small, -0.69, 0, -0.57, 3.4, rng, true);
-  tree(small, -1.7, 0, 0.2, 1.82, rng);
+  // Keep the satellite's silhouette independent of changes to the meadow.
+  const smallRng = randomizer(3031985261);
+  tree(small, -0.69, 0, -0.57, 3.4, smallRng, true);
+  tree(small, -1.7, 0, 0.2, 1.82, smallRng);
   pole(small, 0x7e4733, 1.16, 1.76, -0.62, 0.06, 3.52, 0.045);
   box(small, 0xff5277, 1.77, 3.15, -0.62, 1.24, 0.67, 0.046);
+  garden(root, { ground, onLand, places, stars, paving, trees: trees.concat(cherries), lamps });
   const world = bake(root);
   scene.add(world);
   return { world, flow, lamps };

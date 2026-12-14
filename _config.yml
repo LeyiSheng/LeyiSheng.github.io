@@ -230,6 +230,10 @@ defaults:
       path: "assets"
     values:
       sitemap: false
+  - scope:
+      path: "_pages/world.html"
+    values:
+      sitemap: false
 
 sass:
   style: compressed
@@ -240,7 +244,8 @@ sass:
 
 jekyll-minifier:
   compress_javascript: false # set to false since we are using terser as the js minifier
-  exclude: ["robots.txt", "assets/js/search/*.js"]
+  # Preserve custom properties in calc() expressions for the island's safe-area insets.
+  exclude: ["robots.txt", "assets/js/search/*.js", "assets/css/world.css"]
 
 # -----------------------------------------------------------------------------
 # Terser

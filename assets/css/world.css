@@ -13,7 +13,10 @@
   --glass: #fffdf5f2;
   --ink: #182846;
   --shadow: 0 4px 18px #19376520, 0 1px 2px #0a245625;
-  --edge: clamp(14px, 2.5vw, 32px);
+  --edge: clamp(12px, 2.5vw, 32px);
+  --left: max(var(--edge), env(safe-area-inset-left));
+  --right: max(var(--edge), env(safe-area-inset-right));
+  --bottom: max(16px, env(safe-area-inset-bottom));
 }
 * {
   box-sizing: border-box;
@@ -35,6 +38,7 @@ main,
   inset: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
 }
 #view,
 #stick {
@@ -100,7 +104,9 @@ svg {
   translate: -50% -50%;
   text-align: center;
   width: min(90%, 470px);
-  padding: 28px;
+  max-height: calc(100% - 2 * var(--edge));
+  overflow: auto;
+  padding: clamp(14px, 4vmin, 28px);
   background: var(--glass);
   border-radius: 28px;
   box-shadow: var(--shadow);
@@ -117,7 +123,7 @@ svg {
 }
 #welcome a {
   color: #ba2160;
-  margin-top: 20px;
+  margin-top: 12px;
 }
 #hud {
   pointer-events: none;
@@ -135,8 +141,8 @@ header {
   justify-content: space-between;
   align-items: center;
   top: max(var(--edge), env(safe-area-inset-top));
-  left: var(--edge);
-  right: var(--edge);
+  left: var(--left);
+  right: var(--right);
 }
 h1 {
   position: absolute;
@@ -179,7 +185,7 @@ h1 {
   position: absolute;
   top: 0;
   left: 0;
-  min-height: 33px;
+  min-height: 35px;
   font-size: 0.82rem;
   gap: 7px;
   padding: 0 13px;
@@ -253,7 +259,7 @@ h1 {
 }
 #toast {
   bottom: auto;
-  top: 14%;
+  top: calc(max(var(--edge), env(safe-area-inset-top)) + 58px);
   font-weight: 650;
   font-size: 0.95rem;
   padding: 10px 21px;
@@ -263,7 +269,7 @@ h1 {
 }
 #commands {
   position: absolute;
-  right: var(--edge);
+  right: var(--right);
   bottom: max(26px, env(safe-area-inset-bottom));
   align-items: center;
 }
@@ -275,10 +281,10 @@ h1 {
 #stick {
   display: none;
   position: absolute;
-  left: 22px;
+  left: var(--left);
   bottom: max(22px, env(safe-area-inset-bottom));
-  width: 118px;
-  height: 118px;
+  width: clamp(94px, 28vmin, 118px);
+  aspect-ratio: 1;
   border-radius: 100%;
   background: #19315759;
   border: 2px solid #fff9;
@@ -298,10 +304,13 @@ dialog {
   border-radius: 26px;
   padding: 30px;
   box-shadow: 0 10px 90px #0d204554;
-  width: min(420px, 92vw);
-  max-height: 83dvh;
+  width: min(420px, calc(100vw - var(--left) - var(--right)));
+  max-height: 84vh;
+  max-height: calc(100dvh - var(--bottom) - max(24px, env(safe-area-inset-top)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   position: fixed;
-  inset: auto var(--edge) 50% auto;
+  inset: auto var(--right) 50% auto;
   margin: 0;
   translate: 0 50%;
 }
@@ -315,6 +324,7 @@ dialog::backdrop {
   background: #eae9e5;
   box-shadow: none;
   font-size: 1.6rem;
+  z-index: 1;
 }
 .eyebrow {
   letter-spacing: 0.13em;
@@ -327,7 +337,7 @@ dialog::backdrop {
 h2 {
   letter-spacing: -0.05em;
   line-height: 1.1;
-  font-size: 1.98rem;
+  font-size: clamp(1.45rem, 6.6vw, 1.98rem);
   margin: 0;
 }
 #content p {
@@ -385,7 +395,8 @@ h2 {
     align-items: flex-start;
   }
   h1 {
-    top: 60px;
+    top: 58px;
+    font-size: clamp(1.9rem, 8vw, 2.7rem);
   }
   .actions,
   #commands {
@@ -405,8 +416,8 @@ h2 {
     display: none;
   }
   #pins button {
-    font-size: 0.7rem;
-    min-height: 29px;
+    font-size: 0.76rem;
+    min-height: 34px;
     padding: 0 8px;
   }
   #pins i {
@@ -416,7 +427,7 @@ h2 {
     font-size: 0.74rem;
   }
   #toast {
-    top: 19%;
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 112px);
     font-size: 0.82rem;
   }
   #commands {
@@ -432,7 +443,7 @@ h2 {
     font-size: 0.8rem;
   }
   dialog {
-    inset: auto 50% var(--edge) auto;
+    inset: auto 50% var(--bottom) auto;
     translate: 50% 0;
     padding: 23px;
   }
@@ -444,10 +455,10 @@ h2 {
     display: none;
   }
   #dock {
-    bottom: 12px;
+    bottom: var(--bottom);
   }
   #toast {
-    top: 15%;
+    top: calc(max(var(--edge), env(safe-area-inset-top)) + 52px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -478,7 +489,7 @@ h2 {
 }
 #pins:not([hidden]) ~ #toast {
   top: auto;
-  bottom: 20px;
+  bottom: var(--bottom);
 }
 #pins:not([hidden]) ~ #toast:not(:empty) ~ #dock #hint {
   visibility: hidden;
@@ -487,5 +498,83 @@ h2 {
 @media (max-height: 520px) {
   #pins:not([hidden]) ~ #toast {
     bottom: 75px;
+  }
+}
+
+@media (max-height: 520px) and (min-width: 500px) {
+  #pins {
+    position: absolute;
+    top: 53%;
+    left: var(--left);
+    translate: 0 -50%;
+    display: grid;
+    justify-items: start;
+    gap: 9px;
+  }
+  #pins button {
+    position: static;
+    translate: none;
+    font-size: 0.76rem;
+    min-height: 36px;
+    padding: 0 10px;
+  }
+  #pins i {
+    display: block;
+  }
+  #pins button:after {
+    display: none;
+  }
+  #dock {
+    right: var(--right);
+    left: auto;
+    translate: none;
+  }
+  #explore {
+    min-height: 44px;
+    font-size: 0.88rem;
+    padding: 0 15px;
+  }
+  #pins:not([hidden]) ~ #toast {
+    bottom: var(--bottom);
+    left: var(--left);
+    translate: none;
+    max-width: 50%;
+    font-size: 0.78rem;
+  }
+}
+@media (max-height: 420px) {
+  #commands {
+    gap: 6px;
+  }
+  #commands button {
+    min-height: 40px;
+  }
+  #commands .primary {
+    padding: 0 13px;
+  }
+  #stick {
+    width: 94px;
+  }
+}
+@media (max-height: 520px), (max-width: 720px) {
+  dialog {
+    padding: 18px;
+  }
+  #close {
+    top: 10px;
+    right: 10px;
+  }
+  #panel-title {
+    padding-right: 34px;
+  }
+  .eyebrow {
+    margin-bottom: 7px;
+  }
+  #content {
+    max-height: calc(100dvh - 150px - var(--bottom) - env(safe-area-inset-top));
+    overflow: auto;
+  }
+  #content a {
+    padding: 12px 0;
   }
 }

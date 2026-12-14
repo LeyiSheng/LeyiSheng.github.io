@@ -94,6 +94,18 @@ jobs:
           pip3 install --upgrade nbconvert
           export JEKYLL_ENV=production
           bundle exec jekyll build
+      - name: Check the generated Sky Isle page
+        run: |
+          ruby -e '
+            page = File.read("_site/world/index.html")
+            abort "Unrendered Jekyll markup in Sky Isle" if page.match?(/\{%|\{\{|nav_order:|layout: null/)
+            abort "Missing Sky Isle document" unless page.match?(/\A\s*<!doctype html>/i) && page.include?("assets/js/world/main.js")
+            abort "Missing Sky Isle entry" unless File.read("_site/index.html").include?(%q(href="/world/"))
+            Dir["assets/js/world/*.js", "assets/css/world.css"].each do |path|
+              abort "Missing Sky Isle asset: #{path}" unless File.size?("_site/#{path}")
+            end
+            abort "Invalid CSS variables in Sky Isle" if File.read("_site/assets/css/world.css").match?(/var\(\s*-\s+-/)
+          '
       - name: Purge unused CSS 🧹
         run: |
           npm install -g purgecss

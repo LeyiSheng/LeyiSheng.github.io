@@ -3,7 +3,6 @@ import { buildIsland, ground, onLand, jetty, satellite, places } from "./island.
 import { explorer } from "./explorer.js";
 import { sky } from "./sky.js";
 import { magic, chimes } from "./effects.js";
-
 import { postcard } from "./postcard.js";
 
 const $ = (s) => document.querySelector(s);
@@ -16,16 +15,6 @@ function fallback() {
   $("#welcome").hidden = false;
   $("#hud").hidden = true;
   $("#status").textContent = "This island needs WebGL 2. Try a browser with hardware acceleration, or visit the places below.";
-  for (const [label, href] of [
-    ["Observatory · Papers", "/publications/"],
-    ["Workshop · Projects", "/#projects"],
-    ["Lighthouse · Lab", "/lab/"],
-  ]) {
-    const a = document.createElement("a");
-    a.href = href;
-    a.textContent = label;
-    $("#welcome").append(a);
-  }
 }
 
 function start() {
@@ -36,14 +25,18 @@ function start() {
   renderer.shadowMap.needsUpdate = true;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(39, 1, 0.16, 180);
+  let width, viewHeight;
   function size() {
-    camera.aspect = innerWidth / innerHeight;
+    width = canvas.clientWidth;
+    viewHeight = canvas.clientHeight;
+    if (!width || !viewHeight) return;
+    camera.aspect = width / viewHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 1.7, 2000 / Math.max(innerWidth, innerHeight)));
-    renderer.setSize(innerWidth, innerHeight, false);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.35 : 1.7, 2000 / Math.max(width, viewHeight)));
+    renderer.setSize(width, viewHeight, false);
   }
   size();
-  addEventListener("resize", size);
+  new ResizeObserver(size).observe(canvas);
   const atmosphere = sky(scene);
   const { flow, lamps } = buildIsland(scene);
   const effects = magic(scene, atmosphere, lamps);
@@ -75,6 +68,7 @@ function start() {
   const stick = new T.Vector2();
   const panel = $("#panel");
   const guide = $("#guide");
+  const compactMap = matchMedia("(max-height: 520px) and (min-width: 500px)");
   const pins = Array.from(document.querySelectorAll("#pins button"));
   const p = actor.position;
   const gems = effects.gems;
@@ -156,7 +150,7 @@ function start() {
     if (found === gems.length) {
       setNight(true);
       map(true);
-      pitch = 0.33;
+      pitch = 0.46;
       say("5 / 5  ·  Aurora unlocked! Look up.", 5200);
       audio.play([0, 4, 7, 12, 14, 19, 24]);
     } else {
@@ -230,7 +224,7 @@ function start() {
   const center = v3();
   function project(obj) {
     const a = obj.clone().project(camera);
-    return { x: ((a.x + 1) * innerWidth) / 2, y: ((1 - a.y) * innerHeight) / 2, visible: Math.abs(a.z) < 1 };
+    return { x: ((a.x + 1) * width) / 2, y: ((1 - a.y) * viewHeight) / 2, visible: Math.abs(a.z) < 1 };
   }
   function focus(dt) {
     const k = reduced ? 1 : 1 - Math.exp(-dt * 6);
@@ -238,13 +232,15 @@ function start() {
     const target = isMap ? v3(-1.45, 1.45, 0) : p.clone().add(v3(0, 1.34, 0));
     center.lerp(target, k);
     // Widen the vertical view in portrait so the camera stays clear of the outer islands.
-    const wide = clamp(1.32 / camera.aspect, 1, 3.25);
+    const portrait = clamp((1.0 - camera.aspect) / 0.5, 0, 1);
+    const wide = clamp(1.32 / camera.aspect, 1, 3.6);
     const fov = 2 * Math.atan(Math.tan((39 * Math.PI) / 360) * T.MathUtils.lerp(wide, 1, follow));
     camera.fov = T.MathUtils.radToDeg(fov);
     camera.updateProjectionMatrix();
-    const orbitDistance = Math.max(38.5, 50.8 / (camera.aspect * wide));
+    const orbitDistance = Math.max(38.5, 50.8 / (camera.aspect * wide)) * (1 - portrait * 0.112);
     const distance = zoom * T.MathUtils.lerp(orbitDistance, Math.max(8.7, 5.9 / camera.aspect) + height * 2.2, follow);
-    const offset = new T.Vector3().setFromSphericalCoords(distance, Math.PI / 2 - pitch, yaw);
+    const tilt = clamp(pitch + (1 - follow) * (0.19 * portrait - night * 0.17), 0.075, 1.29);
+    const offset = new T.Vector3().setFromSphericalCoords(distance, Math.PI / 2 - tilt, yaw + 0.235 * portrait * (1 - follow));
     if (!isMap && follow > 0.8) {
       // Lift the chase camera over a nearby landmark rather than clipping through it.
       for (const q of places) {
@@ -261,23 +257,27 @@ function start() {
     camera.position.copy(center).add(offset);
     camera.lookAt(center);
     camera.updateMatrixWorld();
-    if (isMap) {
+    if (isMap && !compactMap.matches) {
       const points = [];
-      const headerSpace = innerHeight <= 520 ? 60 : innerWidth <= 720 ? 146 : 114;
+      const headerBottom = $("#hud header").getBoundingClientRect().bottom;
+      const dockTop = $("#dock").getBoundingClientRect().top;
+      const titleBottom = $("#hud h1").getBoundingClientRect().bottom;
       for (const [i, q] of places.entries()) {
         const pin = pins[i],
           a = project(v3(q.x, q.y + q.h + 0.45, q.z));
         const w = pin.offsetWidth / 2;
-        const x = clamp(a.x, w + 6, innerWidth - w - 6);
-        let y = Math.max(a.y, headerSpace);
+        const x = clamp(a.x, w + 6, width - w - 6);
+        const gap = pin.offsetHeight + 8;
+        let y = Math.max(a.y, Math.max(headerBottom, titleBottom) + gap);
         for (const other of points.sort((a, b) => a.y - b.y))
-          if (Math.abs(x - other.x) < w + other.w + 6 && Math.abs(y - other.y) < 37) y = other.y + 38;
+          if (Math.abs(x - other.x) < w + other.w + 6 && Math.abs(y - other.y) < gap) y = other.y + gap;
         points.push({ x, y, w });
         pin.style.transform = "translate(" + Math.round(x) + "px," + Math.round(y) + "px)";
-        pin.style.visibility = a.visible && a.y > 5 && y < innerHeight - 78 ? "visible" : "hidden";
+        pin.style.visibility = a.visible && a.y > 5 && y < dockTop - 8 ? "visible" : "hidden";
       }
     }
   }
+  compactMap.addEventListener("change", () => pins.forEach((pin) => pin.removeAttribute("style")));
   const pointers = new Map();
   let moved = false;
   const pinch = () => {
@@ -328,7 +328,7 @@ function start() {
     }
     if (gem) return travel([gem.x, gem.z]);
     for (const q of places) {
-      const radius = clamp((innerHeight * camera.projectionMatrix.elements[5] * q.r) / (2 * camera.position.distanceTo(v3(q.x, q.y, q.z))), 17, 106);
+      const radius = clamp((viewHeight * camera.projectionMatrix.elements[5] * q.r) / (2 * camera.position.distanceTo(v3(q.x, q.y, q.z))), 17, 106);
       for (const h of [0.17, 0.48, 0.78]) {
         if (delta(project(v3(q.x, q.y + q.h * h, q.z))) < radius) return travel(q.door, q);
       }
@@ -346,11 +346,12 @@ function start() {
   const pad = $("#stick");
   function joystick(e) {
     const b = pad.getBoundingClientRect();
+    const radius = (b.width - pad.firstElementChild.offsetWidth) / 2;
     stick
       .set(e.clientX - b.x - b.width / 2, e.clientY - b.y - b.height / 2)
-      .multiplyScalar(1 / 37)
+      .multiplyScalar(1 / radius)
       .clampLength(0, 1);
-    pad.firstElementChild.style.transform = "translate(" + 37 * stick.x + "px," + 37 * stick.y + "px)";
+    pad.firstElementChild.style.transform = "translate(" + radius * stick.x + "px," + radius * stick.y + "px)";
   }
   function resetPad() {
     stick.set(0, 0);
@@ -410,7 +411,7 @@ function start() {
     else {
       map(true);
       setNight(true);
-      pitch = 0.33;
+      pitch = 0.46;
       say("All five stars found  ·  Aurora unlocked");
     }
   };
@@ -437,7 +438,7 @@ function start() {
   });
   function draw(time) {
     if (document.hidden) return;
-    if (time - last < 1000 / 65 && time !== 0) return;
+    if (time - last < 1000 / (touch ? 33 : 65) && time !== 0) return;
     const dt = Math.min(0.1, (time - last) / 1000);
     last = time;
     if (!reduced) t += dt;

@@ -1,5 +1,7 @@
 import * as T from "./three.module.min.js";
-import { buildIsland, ground, onLand, jetty, satellite, places } from "./island.js";
+import { buildIsland, ground, jetty, lookout, places, home, stops } from "./island.js";
+import { islets } from "./islets.js";
+import { navigation } from "./navigation.js";
 import { explorer } from "./explorer.js";
 import { sky } from "./sky.js";
 import { magic, chimes } from "./effects.js";
@@ -38,12 +40,13 @@ function start() {
   size();
   new ResizeObserver(size).observe(canvas);
   const atmosphere = sky(scene);
-  const { flow, lamps } = buildIsland(scene);
+  const { flow, animateIslets, lamps, obstacles } = buildIsland(scene);
+  const { canStand, canFly, walk, altitude, cruise } = navigation(obstacles);
   const effects = magic(scene, atmosphere, lamps);
   const cat = explorer(T);
   const actor = cat.model;
   scene.add(actor);
-  actor.position.set(-0.7, 0.07, 4.8);
+  actor.position.set(home.landing[0], 0.085, home.landing[1]);
   const shadow = new T.Mesh(
     new T.CircleGeometry(0.56, 24),
     new T.MeshBasicMaterial({ color: 0x45273b, transparent: true, opacity: 0.24, depthWrite: false })
@@ -55,6 +58,11 @@ function start() {
     fly = false,
     nightMode = false,
     night = 0,
+    sunset = 0,
+    aurora = 0,
+    vista = null,
+    pan = 0,
+    lift = 0,
     transit = null,
     near = null;
   let yaw = -0.14,
@@ -94,7 +102,7 @@ function start() {
         for (const gem of gems) gem.g.visible = true;
         $("#count").textContent = "0 / 5";
         panel.close();
-        actor.position.set(-0.7, 0.07, 4.8);
+        actor.position.set(home.landing[0], 0.085, home.landing[1]);
         setNight(false);
         map(true);
         setFly(false);
@@ -106,6 +114,47 @@ function start() {
   function visit(place) {
     const i = places.indexOf(place);
     show(place.id, pins[i].textContent.trim(), ["Research", "Open source", "Interactive lab"][i]);
+  }
+  const skies = [...document.querySelectorAll("[data-sky]")];
+  function setVista(button) {
+    if (!vista || !button) {
+      stopMoving();
+      pan = lift = 0;
+      zoom = 1;
+      actor.rotation.y = 0;
+      yaw = Math.PI;
+      pitch = 0.36;
+      for (const id of ["#score", "#guide", "#time", "#pilot", "#hud h1"]) $(id).hidden = !!button;
+      $("#panorama").hidden = !button;
+    }
+    vista = button;
+    for (const sky of skies) sky.setAttribute("aria-pressed", sky === button);
+    if (button) {
+      button.focus({ preventScroll: true });
+      audio.play([0, 7, 14]);
+    } else $("#enter").focus({ preventScroll: true });
+  }
+  function bridge() {
+    if (Math.hypot(p.x - lookout.landing[0], p.z - lookout.landing[1]) < 0.15 && !fly && !isMap) setVista(skies[0]);
+    else travel(lookout.landing, lookout);
+  }
+  function enter() {
+    if (near === lookout) bridge();
+    else if (near) visit(near);
+  }
+  function routes() {
+    show("routes", "Island hopping", "Sky Isle");
+
+    for (const stop of stops) {
+      const b = document.createElement("button");
+      b.className = "route";
+      b.textContent = stop.name;
+      b.onclick = () => {
+        panel.close();
+        travel(stop.landing, stop);
+      };
+      $("#content").append(b);
+    }
   }
   function map(value) {
     isMap = value;
@@ -126,20 +175,26 @@ function start() {
   function toggleFlight() {
     if (isMap) map(false);
     transit = null;
-    if (fly && !canStand(p.x, p.z)) return say("Land on open grass or the flagged island");
+    if (fly && !canStand(p.x, p.z)) return say("Find a clear spot on an island to land");
     setFly(!fly);
     audio.play(fly ? [0, 5, 12] : [7, 2]);
     if (fly) say(touch ? "Use the stick to fly" : "Use WASD or arrow keys to fly");
   }
   function travel(target, place = null) {
-    if (panel.open) return;
+    if (panel.open || vista) return;
     const [x, z] = target;
+    if (!canStand(x, z)) return say("Choose a clearer landing spot");
     map(false);
     setFly(true);
     const d = Math.hypot(p.x - x, p.z - z);
-    transit = { start: p.clone(), end: v3(x, ground(x, z) + 0.1, z), elapsed: 0, duration: reduced ? 0.01 : clamp(0.6 + d * 0.07, 1, 2.5), place };
+    const end = v3(x, ground(x, z) + 0.085, z);
+    transit = { start: p.clone(), end, cruise: cruise(p, end), elapsed: 0, duration: reduced ? 0.01 : clamp(0.68 + d * 0.07, 1, 3.1), place };
     yaw = place?.angle ?? -0.12;
     pitch = 0.48;
+    if (islets.includes(place)) {
+      pitch = 0.32;
+      zoom = 1.42;
+    } else if (place?.name) zoom = 1.18;
     audio.play([2, 9]);
   }
   function capture(gem) {
@@ -158,25 +213,25 @@ function start() {
       audio.play([found, found + 7, found + 12]);
     }
   }
-  function canStand(x, z) {
-    return (onLand(x, z) || jetty(x, z) || satellite(x, z)) && !places.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + 0.14);
-  }
-
   function move(dt) {
-    const amount = 1 - Math.exp(-dt * 9);
+    const amount = reduced ? 1 : 1 - Math.exp(-dt * 9);
     if (transit && !panel.open) {
       const ride = transit;
       ride.elapsed += dt;
       const u = Math.min(1, ride.elapsed / ride.duration),
-        f = u * u * (3 - 2 * u);
+        f = T.MathUtils.smoothstep(u, 0.21, 0.79);
       p.lerpVectors(ride.start, ride.end, f);
-      p.y += Math.sin(Math.PI * f) * 6.8;
+      p.y =
+        T.MathUtils.lerp(ride.start.y, ride.cruise, T.MathUtils.smoothstep(u, 0, 0.24)) +
+        (ride.end.y - ride.cruise) * T.MathUtils.smoothstep(u, 0.76, 1);
       actor.rotation.y = Math.atan2(ride.end.x - ride.start.x, ride.end.z - ride.start.z);
       if (u === 1) {
         transit = null;
         setFly(false);
         actor.rotation.y = yaw;
-        if (ride.place) visit(ride.place);
+        if (ride.place === lookout) setVista(skies[0]);
+        else if (ride.place?.door) visit(ride.place);
+        else if (ride.place) say(ride.place.name);
       }
     }
     const axis = (a, b) => Number(keys.has(a) || keys.has(b));
@@ -187,37 +242,36 @@ function start() {
       const dx = input.x * Math.cos(yaw) + input.y * Math.sin(yaw);
       const dz = input.y * Math.cos(yaw) - input.x * Math.sin(yaw);
       const speed = dt * (fly ? 8.7 : 4.8);
-      const allowed = (x, z) => (fly ? Math.hypot(x, z) < 24 : canStand(x, z));
-      if (allowed(p.x + dx * speed, p.z)) p.x += dx * speed;
-      if (allowed(p.x, p.z + dz * speed)) p.z += dz * speed;
+      if (fly) {
+        const x = p.x + dx * speed,
+          z = p.z + dz * speed;
+        const f = Math.max(1, Math.hypot(x, z) / 30);
+        if (canFly(x / f, p.y, z / f)) {
+          p.x = x / f;
+          p.z = z / f;
+        }
+      } else walk(p, dx * speed, dz * speed);
       const d = Math.atan2(dx, dz) - actor.rotation.y;
       actor.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14);
     }
     const base = ground(p.x, p.z);
     height += (Number(fly) - height) * amount;
     if (!transit) {
-      let y = base + 0.085;
-      if (fly) {
-        y = 4.6 + base * 0.6 + Math.cos(t * 2) * 0.14;
-        for (const q of places) {
-          const d = Math.hypot(p.x - q.x, p.z - q.z);
-          if (d < q.r + 2.2) y = Math.max(y, T.MathUtils.lerp(q.y + q.h + 0.38, y, clamp((d - q.r) / 2.2, 0, 1)));
-        }
-      }
-      p.y += (y - p.y) * amount;
+      const y = fly ? altitude(p.x, p.z) + Math.cos(t * 2) * 0.14 : base + 0.085;
+      p.y += (y - p.y) * (fly ? 1 - Math.exp(-dt * 15) : amount);
     }
     shadow.visible = canStand(p.x, p.z);
     shadow.position.set(p.x, base + 0.132, p.z);
     shadow.material.opacity = 0.26 - 0.16 * height;
     cat.animate(t, input.length(), height);
-    if (!transit && !panel.open && !isMap) {
+    if (!transit && !panel.open && !isMap && !vista) {
       for (const gem of gems) if (gem.g.visible && Math.hypot(p.x - gem.x, p.z - gem.z) < 1.08) capture(gem);
     }
-    const door = transit ? undefined : places.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + 1.69);
+    const door = transit || fly ? null : jetty(p.x, p.z) ? lookout : places.find((q) => Math.hypot(p.x - q.door[0], p.z - q.door[1]) < 1.38);
     if (near !== door) {
       near = door;
       $("#enter").hidden = !near;
-      if (near) $("#enter").textContent = "Visit " + pins[places.indexOf(near)].textContent.trim();
+      if (near) $("#enter").textContent = near === lookout ? "Bridge view" : "Visit " + pins[places.indexOf(near)].textContent.trim();
     }
   }
 
@@ -228,8 +282,26 @@ function start() {
   }
   function focus(dt) {
     const k = reduced ? 1 : 1 - Math.exp(-dt * 6);
+    if (vista) {
+      // Frame the pair of islands across the channel; the pier stays in the foreground.
+      const aspect = camera.aspect;
+      const vertical = 1 - T.MathUtils.smoothstep(aspect, 0.48, 1.18);
+      const half = clamp(1.03 / aspect, 0.54, 1.78) * zoom;
+      camera.fov = T.MathUtils.radToDeg(2 * Math.atan(half));
+      camera.updateProjectionMatrix();
+      const distance = clamp(3.48 / half, 4.25, 6.65) + vertical * 1.1;
+      const y = 2.7 + vertical * 2.57;
+      const [x, z] = lookout.landing;
+      camera.position.set(x, y, z - distance);
+      camera.lookAt(x + Math.sin(pan) * 20, y + 0.24 + lift + vertical * 2.1, z - distance + Math.cos(pan) * 20);
+      camera.updateMatrixWorld();
+      center.copy(p).y += 1.34;
+      follow = 1;
+      return;
+    }
     follow += (Number(!isMap) - follow) * k;
-    const target = isMap ? v3(-1.45, 1.45, 0) : p.clone().add(v3(0, 1.34, 0));
+    const onIslet = !fly && islets.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r);
+    const target = isMap ? v3(-1.45, 1.45, 0) : p.clone().add(v3(0, onIslet ? 2.28 : 1.34, 0));
     center.lerp(target, k);
     // Widen the vertical view in portrait so the camera stays clear of the outer islands.
     const portrait = clamp((1.0 - camera.aspect) / 0.5, 0, 1);
@@ -285,7 +357,7 @@ function start() {
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   const scale = (f) => {
-    zoom = clamp(zoom * f, 0.55, 1.45);
+    zoom = clamp(zoom * f, vista ? 0.78 : 0.55, vista ? 1.17 : 1.45);
   };
   canvas.addEventListener("pointerdown", (e) => {
     if (e.button !== 0) return;
@@ -304,7 +376,10 @@ function start() {
     last.travel += Math.abs(dx) + Math.abs(dy);
     if (last.travel > 5) moved = true;
     if (old) scale(old / Math.max(pinch(), 1));
-    else if (moved) {
+    else if (moved && vista) {
+      pan = clamp(pan + dx * 0.003, -0.85, 0.85);
+      lift = clamp(lift + dy * 0.038, -3, 8);
+    } else if (moved) {
       yaw -= dx * 0.007;
       pitch = clamp(pitch + dy * 0.006, 0.075, 1.29);
     }
@@ -314,7 +389,7 @@ function start() {
     moved = true;
   });
   canvas.addEventListener("pointerup", (e) => {
-    if (!pointers.delete(e.pointerId) || moved || pointers.size) return;
+    if (!pointers.delete(e.pointerId) || moved || pointers.size || vista) return;
     const delta = (a) => (a.visible ? Math.hypot(e.clientX - a.x, e.clientY - a.y) : Infinity);
     let gem,
       best = touch ? 24 : 20;
@@ -326,11 +401,24 @@ function start() {
         best = d;
       }
     }
+    for (const { dot, place } of effects.markers) {
+      if (dot.visible && delta(project(dot.position)) < (touch ? 18 : 12)) {
+        if (place === lookout) return bridge();
+        return travel(place.door, place);
+      }
+    }
     if (gem) return travel([gem.x, gem.z]);
     for (const q of places) {
       const radius = clamp((viewHeight * camera.projectionMatrix.elements[5] * q.r) / (2 * camera.position.distanceTo(v3(q.x, q.y, q.z))), 17, 106);
       for (const h of [0.17, 0.48, 0.78]) {
         if (delta(project(v3(q.x, q.y + q.h * h, q.z))) < radius) return travel(q.door, q);
+      }
+    }
+    if (isMap) {
+      for (const q of islets) {
+        const center = v3(q.x, q.y, q.z);
+        const radius = (viewHeight * camera.projectionMatrix.elements[5] * q.r) / (2 * camera.position.distanceTo(center));
+        if (delta(project(center)) < radius) return travel(q.landing, q);
       }
     }
   });
@@ -378,6 +466,16 @@ function start() {
   window.addEventListener("keydown", (e) => {
     if (panel.open || e.altKey || e.ctrlKey || e.metaKey) return;
     const key = e.key.toLowerCase();
+    if (vista) {
+      if (key === "escape" || key === "m") {
+        setVista(null);
+        if (key === "m") map(true);
+      } else if (key === "arrowleft" || key === "arrowright") {
+        e.preventDefault();
+        setVista(skies[(skies.indexOf(vista) + (key === "arrowright" ? 1 : -1) + skies.length) % skies.length]);
+      }
+      return;
+    }
     if (["arrowup", "arrowleft", "arrowdown", "arrowright", "w", "a", "s", "d"].includes(key)) {
       e.preventDefault();
       if (e.repeat && isMap) return;
@@ -391,7 +489,7 @@ function start() {
         toggleFlight();
       }
       if (key === "m" || key === "escape") map(true);
-      if (key === "e" && near && !isMap && !transit) visit(near);
+      if (key === "e" && near && !isMap && !transit) enter();
       if (key === "?") guide.click();
     }
   });
@@ -400,9 +498,11 @@ function start() {
   $("#overview").onclick = () => map(true);
   $("#time").onclick = () => setNight(!nightMode);
   $("#fly").onclick = toggleFlight;
-  $("#enter").onclick = () => {
-    if (near) visit(near);
-  };
+  $("#enter").onclick = enter;
+  $("#destinations").onclick = routes;
+  $("#lookout").onclick = bridge;
+  for (const sky of skies) sky.onclick = () => setVista(sky);
+  $("#leave").onclick = () => setVista(null);
   $("#sound").onclick = (e) => e.currentTarget.setAttribute("aria-pressed", audio.toggle());
   $("#score").onclick = () => {
     if (transit) return;
@@ -417,7 +517,7 @@ function start() {
   };
   $("#photo").onclick = () => {
     renderer.render(scene, camera);
-    postcard(canvas, found, night > 0.5);
+    postcard(canvas, found, vista?.textContent ?? (night > 0.5 ? (found === gems.length ? "Aurora" : "Moonlight") : "Daylight"));
     audio.play([12, 19]);
     say("Postcard captured", 1400);
   };
@@ -442,12 +542,17 @@ function start() {
     const dt = Math.min(0.1, (time - last) / 1000);
     last = time;
     if (!reduced) t += dt;
-    night += (Number(nightMode) - night) * (reduced ? 1 : 1 - Math.exp(-dt * 3));
     move(dt);
+    const blend = reduced ? 1 : 1 - Math.exp(-dt * 3.2);
+    const mode = vista?.dataset.sky;
+    night += (Number(vista ? mode !== "sunset" : nightMode) - night) * blend;
+    sunset += (Number(mode === "sunset") - sunset) * blend;
+    aurora += (Number(vista ? mode === "aurora" : nightMode && found === gems.length) - aurora) * blend;
     focus(dt);
     flow(t);
-    atmosphere.update(camera, t, night);
-    effects.animate(t, dt, night, found === 5);
+    animateIslets(t);
+    atmosphere.update(camera, t, night, aurora, sunset);
+    effects.animate(t, dt, night + sunset * 0.58, camera, actor, !!vista);
     renderer.render(scene, camera);
   }
   $("#welcome").hidden = true;

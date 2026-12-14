@@ -1,5 +1,5 @@
 // Take a clean shot immediately after rendering, while WebGL's back buffer is still valid.
-export function postcard(view, found, night) {
+export function postcard(view, found, light) {
   const page = document.createElement("canvas");
   const w = view.width,
     h = view.height;
@@ -19,7 +19,7 @@ export function postcard(view, found, night) {
   ctx.fillText("Sky Isle", 6, 77);
   ctx.font = "600 19px Inter, sans-serif";
   ctx.fillStyle = "#495573";
-  ctx.fillText("Leyi Sheng   /   " + (night ? (found === 5 ? "Aurora" : "Moonlight") : "Daylight"), 270, 71);
+  ctx.fillText("Leyi Sheng   /   " + light, 270, 71);
   ctx.fillStyle = "#c5295c";
   ctx.textAlign = "right";
   ctx.font = "bold 20px monospace";

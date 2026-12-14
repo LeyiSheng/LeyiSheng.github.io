@@ -54,9 +54,11 @@ export function sky(scene) {
       y = rng(-17, 2);
     const s = rng(1.25, 3.5);
     if (z > 0 && Math.abs(x) < 23 && d < 50) continue;
+    // Leave a clear sight line from the bridge to the horizon.
+    const cloudX = z > 50 && Math.abs(x) < 10 ? x - 14 : x;
     for (let j = 0; j < 7; j++) {
       const r = rng(0.8, 1.45) * s;
-      rock(clouds, 0xfff7f7, x + rng(-2, 2) * s, y + rng(-0.23, 0.4) * s, z + rng(-1.1, 1.1) * s, r * 1.5, r * 0.73, r);
+      rock(clouds, 0xfff7f7, cloudX + rng(-2, 2) * s, y + rng(-0.23, 0.4) * s, z + rng(-1.1, 1.1) * s, r * 1.5, r * 0.73, r);
     }
   }
   for (let i = 0; i < 22; i++) {
@@ -75,6 +77,7 @@ export function sky(scene) {
     const a = (i * tau) / 13 + 0.13,
       d = rng(36, 54);
     const g = group(far, Math.cos(a) * d, rng(-6, 4), Math.sin(a) * d);
+    if (g.position.z > 30 && Math.abs(g.position.x) < 5) g.position.x += 7;
     g.scale.setScalar(rng(0.44, 1.36));
     pole(g, 0x69718c, 0, -2.74, 0, 0.1, 5.25, 3.45, 9);
     pole(g, 0x81a986, 0, -0.1, 0, 3.48, 0.6, 3.42, 9);
@@ -88,7 +91,8 @@ export function sky(scene) {
   const isles = bake(far);
   isles.children[0].castShadow = isles.children[0].receiveShadow = false;
   scene.add(isles);
-  const balloons = [balloon(14.5, 5.95, -7, 1.05), balloon(-19, 6.5, -17, 0.83), balloon(18, 6.7, 23, 1.3)];
+  const balloons = [balloon(17, 7.2, -3.5, 1.05), balloon(-19, 6.5, -17, 0.83), balloon(6.4, 9, 33, 1.2)];
+  const balloonHeights = balloons.map((b) => b.position.y);
   scene.add(...balloons);
 
   const tex = document.createElement("canvas");
@@ -133,25 +137,32 @@ export function sky(scene) {
   sun.shadow.normalBias = 0.036;
   scene.fog = new T.Fog(0xbde6fb, 25, 102);
   const tones = [0xbde6fb, 0x413d80, 0xfff6ff, 0x96b9ff, 0xffd5e4, 0x997aba, 0xffedc9, 0x9caeff].map((c) => new T.Color(c));
-  function update(camera, t, night) {
+  const [haze, rose, violet, amber, mint] = [0xffab89, 0xffbfab, 0x9b649c, 0xffaf57, 0x76f6d2].map((c) => new T.Color(c));
+  function update(camera, t, night, aurora = 0, sunset = 0) {
     dome.position.copy(camera.position);
     stars.position.copy(camera.position);
     dome.material.uniforms.night.value = night;
+    dome.material.uniforms.aurora.value = aurora;
+    dome.material.uniforms.sunset.value = sunset;
     stars.visible = night > 0.001;
     stars.material.uniforms.night.value = night;
     stars.material.uniforms.time.value = dome.material.uniforms.time.value = t;
     moon.visible = night > 0.33;
     halo.material.opacity = night * 0.85;
-    ambient.color.lerpColors(tones[2], tones[3], night);
-    ambient.groundColor.lerpColors(tones[4], tones[5], night);
+    ambient.color
+      .lerpColors(tones[2], tones[3], night)
+      .lerp(rose, sunset)
+      .lerp(mint, aurora * 0.2);
+    ambient.groundColor.lerpColors(tones[4], tones[5], night).lerp(violet, sunset);
     ambient.intensity = 1.76 - 0.62 * night;
-    sun.color.lerpColors(tones[6], tones[7], night);
+    sun.color.lerpColors(tones[6], tones[7], night).lerp(amber, sunset);
     sun.intensity = 2.04 - 0.98 * night;
-    scene.fog.color.lerpColors(tones[0], tones[1], night);
-    scene.fog.near = Math.max(25, camera.position.length() - 12);
+    scene.fog.color.lerpColors(tones[0], tones[1], night).lerp(haze, sunset);
+    scene.fog.near = Math.max(25 - 8 * sunset, camera.position.length() - 12);
+    scene.fog.far = 102 - 24 * sunset;
     cloudBank.rotation.y = 0.058 * Math.sin(0.09 * t);
     balloons.forEach((b, i) => {
-      b.position.y = [5.95, 7.5, 6.7][i] + 0.5 * Math.sin(t * 0.6 + i * 3.4);
+      b.position.y = balloonHeights[i] + 0.5 * Math.sin(t * 0.6 + i * 3.4);
       b.rotation.z = 0.06 * Math.sin(t * 0.57 + i);
     });
   }

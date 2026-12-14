@@ -3,13 +3,17 @@ import { randomizer, group, at, box, pole, rock, triangles, beam, lit, bake, tau
 import { observatory } from "./observatory.js";
 import { workshop, lighthouse } from "./houses.js";
 import { garden } from "./garden.js";
+import { islets, buildIslets } from "./islets.js";
+import { northGarden } from "./north.js";
 
 export const places = [
   { id: "papers", x: 0, z: -4, r: 2.48, h: 6.85, angle: -0.1, model: observatory },
-  { id: "projects", x: -6.5, z: 1.15, r: 2.26, h: 4.65, angle: 0.38, model: workshop },
+  { id: "projects", x: -6.5, z: 1.15, r: 2.26, h: 4.65, angle: 0.38, entrance: -0.672, model: workshop },
   { id: "lab", x: 7.5, z: -0.6, r: 1.53, h: 6.65, angle: -0.42, model: lighthouse },
 ];
 export const moonlet = { x: -16.5, z: -6, y: 2.4, r: 2.8 };
+const satellites = [moonlet, ...islets];
+export const lookout = { landing: [-1.55, 11.3], angle: Math.PI };
 export const stars = [
   [-5.25, 5.8],
   [1.03, 6.25],
@@ -17,11 +21,18 @@ export const stars = [
   [-2.25, -0.2],
   [moonlet.x + 0.6, moonlet.z + 1.2],
 ];
+export const home = { name: "Main Island", landing: [-0.7, 4.8], angle: -0.14 };
+export const stops = [
+  ...islets,
+  { name: "Pink Flag", landing: stars[4], angle: 0.35 },
+  { name: "Stargazer’s Picnic", landing: [-6.59, -5.66], angle: Math.PI + 0.18 },
+  home,
+];
 export const shore = (a) => 12 + 0.35 * Math.sin(7 * a) + 0.55 * Math.cos(a * 3) + 0.32 * Math.sin(5 * a);
 const distance = (x, z) => Math.hypot(x, z * 1.13);
 export const onLand = (x, z) => distance(x, z) < shore(Math.atan2(z * 1.13, x)) - 0.35 && !waterside(x, z);
 export const jetty = (x, z) => x > -2.55 && x < -0.55 && z > 9.1 && z < 11.83;
-export const satellite = (x, z) => Math.hypot(x - moonlet.x, z - moonlet.z) < moonlet.r - 0.2;
+export const satellite = (x, z) => satellites.find((q) => Math.hypot(x - q.x, z - q.z) < q.r - 0.35);
 const pondX = 3.88,
   pondZ = 5.4,
   pondRadius = 2.16,
@@ -35,7 +46,8 @@ function hill(x, z, cx, cz, r, s) {
   return t * t * (3 - 2 * t);
 }
 export function ground(x, z) {
-  if (satellite(x, z)) return moonlet.y;
+  const outer = satellite(x, z);
+  if (outer) return outer.y;
   if (jetty(x, z)) return 0.14;
   return 2.46 * hill(x, z, 0, -4, 2.55, 4.3) + 0.7 * hill(x, z, 7.5, -0.6, 2.55, 2.85) + 0.29 * hill(x, z, -6.5, 1.15, 2.55, 2.6);
 }
@@ -204,12 +216,18 @@ export function buildIsland(scene) {
   const root = new T.Group();
   const rng = randomizer(92875);
   terrain(root, rng);
+  const obstacles = [];
   const flow = waterfall(root, scene, rng);
   for (const p of places) {
     p.y = ground(p.x, p.z);
     const model = at(root, p.model(T), p.x, p.y - 0.02, p.z);
     model.rotation.y = p.angle;
-    p.door = [p.x + Math.sin(p.angle) * (p.r + 0.58), p.z + Math.cos(p.angle) * (p.r + 0.58)];
+    obstacles.push({ x: p.x, z: p.z, r: p.r, top: p.y + p.h });
+    const offset = p.entrance ?? 0;
+    p.door = [
+      p.x + Math.sin(p.angle) * (p.r + 0.58) + Math.cos(p.angle) * offset,
+      p.z + Math.cos(p.angle) * (p.r + 0.58) - Math.sin(p.angle) * offset,
+    ];
   }
   const paving = [];
   path(root, rng, [places[0].door, [-0.95, 0.7], [0.18, 3.21], [-0.5, 5.94], [-1.45, 9.3]], paving);
@@ -230,7 +248,7 @@ export function buildIsland(scene) {
     [9.8, -3.3, 2.6],
     [10, 0.3, 2.6],
     [9.6, 2.9, 3.2],
-    [7.8, 5.2, 2],
+    [8.2, 5.2, 2],
     [-9.5, 3.55, 3],
     [-8, 5, 3.6],
     [-6.5, 6.62, 2.08],
@@ -240,7 +258,12 @@ export function buildIsland(scene) {
     [1.65, 8, 2.16],
     [-3.76, 0.9, 1.8],
   ];
-  for (const [x, z, h] of trees) tree(root, x, ground(x, z) - 0.1, z, h, rng);
+  function plant(x, z, h, blossom = false, seed = rng) {
+    const y = ground(x, z);
+    tree(root, x, y - (blossom ? 0.16 : 0.1), z, h, seed, blossom);
+    obstacles.push({ x, z, r: h * (blossom ? 0.09 : 0.145), top: y + h * (blossom ? 1.15 : 1.05) });
+  }
+  for (const [x, z, h] of trees) plant(x, z, h);
   const cherries = [
     [-3.9, -1.7, 3.2],
     [3.92, -2.6, 3.54],
@@ -248,19 +271,22 @@ export function buildIsland(scene) {
     [6.62, 5.64, 2.93],
     [-4.08, 7.69, 2.1],
   ];
-  for (const [x, z, h] of cherries) tree(root, x, ground(x, z) - 0.16, z, h, rng, true);
+  for (const [x, z, h] of cherries) plant(x, z, h, true);
   // Wooden fences, lamp posts, a lookout platform and signal flag.
   for (const [x, z, len, angle] of [
     [-8.62, 4.36, 3.02, 0.185],
     [-4.2, 5.6, 2.8, -0.22],
     [-3.7, -1.1, 2.1, 0.14],
     [5.8, -4.2, 2.05, 1.1],
-    [6.6, 4.1, 2.85, 0.34],
+    [7.1, 4.1, 1.7, 0.34],
   ]) {
+    const dx = len * Math.cos(angle),
+      dz = len * Math.sin(angle);
+    obstacles.push({ x, z, dx, dz, r: 0.1, top: Math.max(ground(x, z), ground(x + dx, z + dz)) + 0.84 });
     let prev;
     for (let j = 0; j <= 3; j++) {
-      const px = x + (Math.cos(angle) * len * j) / 3,
-        pz = z + (Math.sin(angle) * len * j) / 3,
+      const px = x + (dx * j) / 3,
+        pz = z + (dz * j) / 3,
         py = ground(px, pz);
       box(root, 0x9b623c, px, py + 0.38, pz, 0.14, 0.86, 0.14);
       if (prev) for (const d of [0.28, 0.64]) beam(root, 0xc78b53, [prev[0], prev[1] + d, prev[2]], [px, py + d, pz], 0.095);
@@ -283,22 +309,44 @@ export function buildIsland(scene) {
     pole(root, 0x5b4253, x, y + 1.4, z, 0.228, 0.14, 0.164);
     box(root, warm, x, y + 1.65, z, 0.29, 0.44, 0.29);
     pole(root, 0x55354a, x, y + 1.95, z, 0.3, 0.2, 0, 6);
+    obstacles.push({ x, z, r: 0.11, top: y + 2.06 });
     lamps.push([x, y + 1.66, z]);
   }
   for (let i = 0; i < 10; i++) box(root, 0xba7950, -1.55, 0.135, 9.25 + i * 0.3, 2.44, 0.16, 0.28);
-  for (const x of [-2.61, -0.45]) for (const z of [9.3, 10.61, 11.85]) pole(root, 0x754437, x, -0.41, z, 0.11, 1.9);
+  // A low rope rail keeps the view open between the two pier lights.
+  for (const x of [-2.63, -0.47]) {
+    obstacles.push({ x, z: 9.3, dx: 0, dz: 2.55, r: 0.11, top: 1.25 });
+    for (const z of [9.3, 10.575, 11.85]) {
+      pole(root, 0x754437, x, -0.3, z, 0.11, 2.18);
+      pole(root, 0xd5a06c, x, 0.64, z, 0.12, 0.085);
+      if (z > 9.3) {
+        const mid = [x, 0.49, z - 0.6375];
+        beam(root, 0xe8b875, [x, 0.66, z - 1.275], mid, 0.044);
+        beam(root, 0xe8b875, mid, [x, 0.66, z], 0.044);
+      }
+      if (z === 11.85) {
+        pole(root, 0x533c49, x, 0.8, z, 0.183, 0.09);
+        pole(root, warm, x, 0.99, z, 0.123, 0.32, 0.14, 6);
+        pole(root, 0x493448, x, 1.19, z, 0.206, 0.14, 0.05, 6);
+        lamps.push([x, 1, z]);
+      }
+    }
+  }
   const small = group(root, moonlet.x, moonlet.y, moonlet.z);
   pole(small, 0x9cb958, 0, -0.21, 0, 2.82, 0.43, moonlet.r, 12);
   pole(small, 0x8b6260, 0, -1.31, 0, 1.9, 1.85, 2.79, 12);
   pole(small, 0x56415d, 0, -3.42, 0, 0.11, 2.53, 2, 11);
   // Keep the satellite's silhouette independent of changes to the meadow.
   const smallRng = randomizer(3031985261);
-  tree(small, -0.69, 0, -0.57, 3.4, smallRng, true);
-  tree(small, -1.7, 0, 0.2, 1.82, smallRng);
+  plant(moonlet.x - 0.69, moonlet.z - 0.57, 3.4, true, smallRng);
+  plant(moonlet.x - 1.7, moonlet.z + 0.2, 1.82, false, smallRng);
+  obstacles.push({ x: moonlet.x + 1.16, z: moonlet.z - 0.62, r: 0.06, top: moonlet.y + 3.52 });
   pole(small, 0x7e4733, 1.16, 1.76, -0.62, 0.06, 3.52, 0.045);
   box(small, 0xff5277, 1.77, 3.15, -0.62, 1.24, 0.67, 0.046);
+  northGarden(root, ground, obstacles, lamps, paving);
+  const animateIslets = buildIslets(root, scene, tree, obstacles);
   garden(root, { ground, onLand, places, stars, paving, trees: trees.concat(cherries), lamps });
   const world = bake(root);
   scene.add(world);
-  return { world, flow, lamps };
+  return { world, flow, animateIslets, lamps, obstacles };
 }

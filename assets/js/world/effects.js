@@ -1,6 +1,6 @@
 import * as T from "./three.module.min.js";
 import { group, part, tau, randomizer, lit } from "./kit.js";
-import { stars, ground } from "./island.js";
+import { stars, ground, places, lookout } from "./island.js";
 
 export function magic(scene, sky, lamps) {
   const rng = randomizer(830);
@@ -39,7 +39,17 @@ export function magic(scene, sky, lamps) {
   for (let i = 0; i < 145; i++) dots.push(rng(-14, 14), rng(0.35, 9), rng(-13, 13));
   const dust = new T.BufferGeometry();
   dust.setAttribute("position", new T.Float32BufferAttribute(dots, 3));
-  const fireflies = new T.Points(dust, new T.PointsMaterial({ color: 0xffec8d, size: 0.095, transparent: true, depthWrite: false }));
+  const fireflies = new T.Points(
+    dust,
+    new T.PointsMaterial({
+      color: 0xffec8d,
+      size: 0.16,
+      map: beacon.material.map,
+      blending: T.AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+    })
+  );
   scene.add(fireflies);
 
   const burst = group(scene);
@@ -49,51 +59,25 @@ export function magic(scene, sky, lamps) {
     return m;
   });
   let age = 2;
-  // An alpine aurora unfurls when all five pieces have been found.
-  const curtain = new T.BufferGeometry();
-  const pos = [],
-    uv = [],
-    index = [];
-  for (let i = 0; i <= 160; i++) {
-    const angle = (i * tau) / 160;
-    const r = 32 + 4 * Math.sin(5 * angle);
-    const y = 1.8 * Math.sin(angle * 6) - 2.6;
-    for (const j of [0, 1]) {
-      pos.push(r * Math.sin(angle), y + j * 17, r * Math.cos(angle));
-      uv.push(i / 160, j);
-    }
-    const k = i * 2;
-    if (i < 160) index.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
-  }
-  curtain.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  curtain.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
-  curtain.setIndex(index);
-  const aurora = part(
-    scene,
-    curtain,
-    new T.ShaderMaterial({
-      transparent: true,
-      side: T.DoubleSide,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      uniforms: { t: { value: 0 }, power: { value: 0 } },
-      vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-      fragmentShader: `uniform float t,power;varying vec2 v;
-      void main(){
-        float x=v.x*6.28318;float y=v.y;
-        float n=sin(x*6.+t*.41)+.5*sin(9.*x-t*.4);
-        float band=y-.22-.087*n;
-        float strength=.43+.12*cos(163.*x+n)+.11*sin(113.*x+2.*n)+.07*sin(x*297.);
-        vec3 c=mix(vec3(.03,1.,.68),vec3(.66,.18,1.),smoothstep(.0,.65,y));
-        gl_FragColor=vec4(c,power*strength*exp(-abs(band)*(band<0.?27.:5.))*smoothstep(.0,.08,y));
-      }`,
-    })
-  );
+  // Door markers use the same colours as their map pins. Depth testing hides them behind walls.
+  const markers = [...places, lookout].map((place, i) => {
+    const [x, z] = place.door ?? place.landing;
+    const dot = group(scene, x, ground(x, z) + 0.64, z);
+    part(dot, new T.CircleGeometry(0.146, 32), lit([0x46dbed, 0xff885f, 0xffc328, 0xff6792][i]));
+    part(dot, new T.RingGeometry(0.146, 0.195, 32), lit(0xfffef5));
+    part(dot, new T.RingGeometry(0.196, 0.22, 32), lit(0x45365c));
+    return { place, dot };
+  });
   function sparkle(gem) {
     burst.position.copy(gem.g.position);
     age = 0;
   }
-  function animate(t, dt, night, complete) {
+  function animate(t, dt, night, camera, actor, scenic) {
+    for (const { dot } of markers) {
+      dot.visible = !scenic && dot.position.distanceTo(actor.position) > 1;
+      dot.quaternion.copy(camera.quaternion);
+      dot.scale.setScalar(T.MathUtils.clamp(camera.position.distanceTo(dot.position) * 0.028, 0.86, 1.65) * (1 + 0.075 * Math.sin(t * 3)));
+    }
     lampGlows.forEach((g) => (g.material.opacity = night * 0.8));
     beacon.material.opacity = 0.15 + 0.78 * night;
     rotor.rotation.y = t * 0.76;
@@ -102,6 +86,7 @@ export function magic(scene, sky, lamps) {
       g.rotation.y = t * 1.13 + i * 0.84;
       g.position.y = y + 0.18 * Math.sin(t * 2.4 + i);
     }
+    fireflies.visible = !scenic;
     fireflies.position.y = Math.sin(t) * 0.4;
     fireflies.rotation.y = 0.06 * t;
     fireflies.material.opacity = 0.18 + 0.82 * night;
@@ -113,11 +98,8 @@ export function magic(scene, sky, lamps) {
         p.position.y -= age * age * 3.8;
         p.scale.setScalar(1 - age / 0.86);
       }
-    aurora.visible = complete && night > 0.01;
-    aurora.material.uniforms.t.value = t;
-    aurora.material.uniforms.power.value = night;
   }
-  return { gems, animate, sparkle };
+  return { gems, animate, sparkle, markers };
 }
 
 export function chimes() {

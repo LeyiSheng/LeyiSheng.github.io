@@ -1,0 +1,133 @@
+---
+layout: null
+permalink: /world/
+title: World
+description: Fly across Leyi Sheng’s Sky Isle with an astronaut cat. Discover research, code and experiments among the clouds.
+nav: true
+nav_order: 4.5
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    {% include metadata.liquid %}
+    <link rel="icon" href="{{ '/assets/img/favicon.svg' | relative_url }}" />
+    <link rel="stylesheet" href="{{ '/assets/css/world.css' | relative_url }}?v={{ site.time | date: '%s' }}" />
+  </head>
+  <body>
+    <main id="game" aria-label="Sky Isle, a tiny floating world">
+      <canvas
+        id="view"
+        aria-label="A floating island with an observatory, a workshop, a lighthouse and a jetpack cat. Use the guide for controls."
+      ></canvas>
+      <div id="welcome" role="status">
+        <strong>Sky Isle</strong>
+        <span id="status">Preparing for takeoff…</span>
+        <noscript>Please enable JavaScript to visit the island.</noscript>
+        <a href="{{ '/' | relative_url }}">Back to Leyi Sheng</a>
+      </div>
+      <div id="hud" hidden>
+        <header>
+          <a class="home" href="{{ '/' | relative_url }}" aria-label="Return to Leyi Sheng’s website">
+            <svg viewBox="0 0 24 24"><path d="m11 5-7 7 7 7M4 12h16" /></svg>
+            <span>Leyi Sheng</span>
+          </a>
+          <h1>Sky Isle</h1>
+          <div class="actions">
+            <button id="score" title="Find the next star" aria-label="Find the next star">
+              <svg viewBox="0 0 24 24"><path d="M12 1 15.6 8.1 23.5 9.3 17.8 14.8 19.1 22.7 12 19 4.9 22.7 6.2 14.8 .5 9.3 8.4 8.1Z" /></svg>
+              <span id="count">0 / 5</span>
+            </button>
+            <button id="time" title="Switch day and night" aria-label="Night sky" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M21 13.2A9.2 9.2 0 0 1 10.8 3 9.1 9.1 0 1 0 21 13.2Z" /></svg>
+              <svg viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="4.5" />
+                <path d="M12 1v2M12 21v2M1 12h2M21 12h2M4 4l1.5 1.5M18.5 18.5 20 20M4 20l1.5-1.5M18.5 5.5 20 4" />
+              </svg>
+            </button>
+            <button id="sound" title="Toggle sound" aria-label="Sound" aria-pressed="false">
+              <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5" /></svg>
+              <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14" /></svg>
+            </button>
+            <button id="photo" title="Save a postcard" aria-label="Save a postcard">
+              <svg viewBox="0 0 24 24">
+                <path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+            </button>
+            <button id="guide" title="Field guide" aria-label="Field guide">?</button>
+          </div>
+        </header>
+        <div id="pins">
+          <button data-place="papers"><i></i>Observatory</button>
+          <button data-place="projects"><i></i>Workshop</button>
+          <button data-place="lab"><i></i>Lighthouse</button>
+        </div>
+        <div id="toast" role="status"></div>
+        <footer id="dock">
+          <button class="primary" id="explore">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9.5" />
+              <path d="m16 8-2.5 5.5L8 16l2.5-5.5z" />
+            </svg>
+            Explore on foot
+          </button>
+          <span id="hint">Drag to orbit · Scroll to zoom · Pick a landmark</span>
+        </footer>
+        <div id="pilot" hidden>
+          <div id="stick"><div></div></div>
+          <div id="commands">
+            <button id="enter" class="primary" hidden>Enter</button>
+            <button id="fly" aria-pressed="false">Fly</button>
+            <button id="overview">Map</button>
+          </div>
+          <span class="keys">WASD / ↑↓←→ to move &nbsp; · &nbsp; Space to fly &nbsp; · &nbsp; M for map</span>
+        </div>
+      </div>
+    </main>
+    <dialog id="panel" aria-labelledby="panel-title">
+      <button id="close" aria-label="Close">×</button>
+      <p class="eyebrow" id="category"></p>
+      <h2 id="panel-title"></h2>
+      <div id="content"></div>
+    </dialog>
+    <template id="papers">
+      <p>Look through the telescope to explore my work on AI safety and image protection.</p>
+      {% assign papers = site.pages | where_exp: 'p', 'p.research_order' | sort: 'research_order' %} {% for paper in papers %}
+      <a href="{{ paper.url | relative_url }}"
+        ><img alt="" src="{{ paper.cover | prepend: '/assets/img/research/' | relative_url }}" /><span>{{ paper.short_title }}</span></a
+      >
+      {% endfor %}
+      <a href="{{ '/publications/' | relative_url }}">All publications</a>
+    </template>
+    <template id="projects">
+      <p>Two open-source projects from my workbench.</p>
+      {% assign about = site.pages | where: 'permalink', '/' | first %} {% for project in about.projects %}
+      <a href="{{ project.url }}"
+        ><span>{{ project.title }}<small>{{ project.description }}</small></span></a
+      >
+      {% endfor %}
+    </template>
+    <template id="lab">
+      <p>The signal coming from this beacon is a picture inside a picture. Look for your travelling companion hiding in the pixels of a sunset.</p>
+      <a href="{{ '/lab/' | relative_url }}">Play Hidden Signal</a>
+      <a href="{{ '/publication/2026-05-04-Stego.html' | relative_url }}">Read Stego Battlefield</a>
+    </template>
+    <template id="help">
+      <p>Visit the three buildings and find five golden stars. One is on a tiny island with a pink flag. Collect them all for a surprise.</p>
+      <p>
+        <b>Explore.</b> Drag to turn the camera. Pinch or scroll to zoom. Tap a building or star to fly there. The star counter guides you to the next
+        one.
+      </p>
+      <p>
+        <b>Move.</b> Use WASD, arrow keys or the touch stick. Press Space or Fly to take off and land. Press E by a door to enter, or M to see the
+        map.
+      </p>
+      <p>
+        <b>Sky.</b> Switch between daylight and moonlight. Turn on the speaker for musical chimes. Tap the camera to save your view as a postcard.
+      </p>
+      <button id="restart">Restart star hunt</button>
+    </template>
+    <script type="module" src="{{ '/assets/js/world/main.js' | relative_url | bust_file_cache }}"></script>
+  </body>
+</html>

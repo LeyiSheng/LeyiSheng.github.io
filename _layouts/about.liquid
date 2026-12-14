@@ -15,9 +15,9 @@ layout: default
     <div class="portrait">
       {% assign photo = page.profile.image | prepend: 'assets/img/' %}
       {% include figure.liquid path=photo alt=full_name sizes="(max-width: 700px) 92px, 180px" loading="eager" cache_bust=true %}
-      <a class="orbit-cat" href="{{ '/lab/' | relative_url }}" aria-label="Explore Hidden Signal, an interactive image experiment">
+      <a class="orbit-cat" href="{{ '/world/' | relative_url }}" aria-label="Explore Sky Isle, my interactive 3D world">
         <canvas width="99" height="90" aria-hidden="true"></canvas>
-        <span>Try the lab ↗</span>
+        <span>Explore my world ↗</span>
       </a>
       <p>
         <i class="ti ti-map-pin" aria-hidden="true"></i> {{ page.profile.location }}
@@ -38,6 +38,7 @@ layout: default
       <a href="https://github.com/{{ socials.github_username }}"><i class="fa-brands fa-github" aria-hidden="true"></i>GitHub</a>
       <a href="https://orcid.org/{{ socials.orcid_id }}"><i class="fa-brands fa-orcid" aria-hidden="true"></i>ORCID</a>
       <a href="{{ socials.cv_pdf | relative_url }}"><i class="ti ti-file-text" aria-hidden="true"></i>CV</a>
+      <a class="world-link" href="{{ '/world/' | relative_url }}"><i class="ti ti-air-balloon" aria-hidden="true"></i>Sky Isle ↗</a>
     </div>
   </section>
 

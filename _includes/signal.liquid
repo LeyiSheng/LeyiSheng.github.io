@@ -1,0 +1,21 @@
+<div class="signal-stage" hidden>
+  <canvas class="signal-cover" width="1440" height="720" aria-hidden="true"></canvas>
+  <canvas class="signal-plane" width="1440" height="720" aria-hidden="true"></canvas>
+  <span class="signal-tag cover-tag" aria-hidden="true">PNG</span>
+  <span class="signal-tag plane-tag" aria-hidden="true">Blue · Bit 0</span>
+  <div class="signal-seam" aria-hidden="true">
+    <span><i class="ti ti-arrows-horizontal"></i></span>
+  </div>
+  <input
+    class="signal-split"
+    type="range"
+    min="0"
+    max="100"
+    value="54"
+    step="1"
+    aria-label="Image comparison. Slide left to reveal the hidden layer"
+    disabled
+  >
+</div>
+<p class="signal-fallback">The interactive sunset and its hidden astronaut cat appear here with JavaScript enabled.</p>
+<script type="module" src="{{ '/assets/js/lab/main.js' | relative_url | bust_file_cache }}"></script>

@@ -40,7 +40,7 @@
           {% assign sorted_pages = site.pages | sort: 'nav_order' %}
           {% for p in sorted_pages %}
             {% if p.nav and p.autogen == null %}
-              {% if p.permalink == '/cv/' %}
+              {% if p.permalink == '/lab/' %}
                 <li class="nav-item"><a id="projects-nav" href="{{ '/' | relative_url }}#projects" class="nav-link">Projects</a></li>
               {% endif %}
               {% if p.dropdown %}

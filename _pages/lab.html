@@ -1,0 +1,91 @@
+---
+layout: default
+permalink: /lab/
+title: Lab
+description: Hidden Signal, an interactive image steganography experiment by Leyi Sheng. Explore the bits of a sunset and make a hidden postcard.
+nav: true
+nav_order: 4
+---
+
+<article class="signal-lab">
+  <header class="signal-intro">
+    <div>
+      <p class="signal-kicker"><i class="ti ti-flask" aria-hidden="true"></i> Lab / 01 &nbsp;·&nbsp; Image steganography</p>
+      <h1 class="post-title">Hidden Signal</h1>
+      <p>Drag left to uncover the hidden picture. Drag right to see the original view.</p>
+    </div>
+    <button type="button" id="new-scene" hidden><i class="ti ti-arrows-shuffle" aria-hidden="true"></i> New scene</button>
+  </header>
+
+  <div class="signal-print">{% include signal.liquid %}</div>
+  <div class="signal-controls" hidden>
+    <div class="signal-dock">
+      <div class="signal-modes" role="group" aria-label="Image view">
+        <button type="button" data-split="100">Image</button>
+        <button type="button" data-split="54" aria-pressed="true">Split</button>
+        <button type="button" data-split="0">Reveal</button>
+      </div>
+      <div class="signal-probe" aria-hidden="true">
+        <span id="sample-index"></span>
+        <span id="sample-bits"></span>
+      </div>
+      <div class="signal-files">
+        <input id="read-png" type="file" accept="image/png" hidden />
+        <button type="button" id="open-png"><i class="ti ti-file-upload" aria-hidden="true"></i> Open PNG</button>
+        <button type="button" id="save-png"><i class="ti ti-download" aria-hidden="true"></i> Save PNG</button>
+      </div>
+    </div>
+    <p role="status" id="signal-notice"></p>
+    <div class="signal-tools">
+      <section>
+        <h2>Hide a message</h2>
+        <p id="write-hint">Write up to 18 characters and save the landscape. Open the PNG here to read your note.</p>
+        <div class="signal-note">
+          <input
+            id="signal-message"
+            type="text"
+            aria-label="Hidden message"
+            aria-describedby="write-hint"
+            autocomplete="off"
+            maxlength="18"
+            placeholder="Your message"
+            value="HELLO!"
+          />
+          <button type="button" id="imprint">Hide &amp; reveal</button>
+        </div>
+      </section>
+      <section>
+        <h2>Inspect the pixels</h2>
+        <p id="plane-hint">Try another bit of blue, or see what happens when JPEG compresses the image.</p>
+        <div class="signal-test">
+          <div id="bit-planes" class="signal-modes" role="group" aria-label="Blue channel bit" aria-describedby="plane-hint">
+            {% for bit in (0..7) %}
+            <button type="button" data-bit="{{ bit }}" aria-label="Bit {{ bit }}" aria-pressed="{% if bit == 0 %}true{% else %}false{% endif %}">
+              {{ bit }}
+            </button>
+            {% endfor %}
+          </div>
+          <button type="button" id="jpeg" aria-pressed="false">Try JPEG</button>
+        </div>
+        <p id="compression-result" aria-live="polite"></p>
+      </section>
+    </div>
+  </div>
+  <section class="signal-explanation">
+    <h2>Where did the cat come from?</h2>
+    <p>
+      Each pixel stores blue as a number from 0 to 255. To draw a bright dot, I make that number odd. To draw a dark dot, I make it even. The blue
+      value changes by at most one, so the landscape looks the same.
+    </p>
+    <p>
+      Bit 0 tells you whether the number is odd or even. Viewing just that bit brings back the drawing. A lossless PNG keeps the pattern intact, while
+      JPEG compression can scramble it.
+    </p>
+    <p>
+      This demo runs in your browser. Anyone with the PNG can reveal the note, so keep it playful. For my research on hiding and detecting messages,
+      see
+      <a href="{{ '/publication/2026-05-04-Stego.html' | relative_url }}">Stego Battlefield <i class="ti ti-arrow-up-right" aria-hidden="true"></i></a
+      >.
+    </p>
+  </section>
+</article>

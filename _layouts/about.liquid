@@ -15,6 +15,10 @@ layout: default
     <div class="portrait">
       {% assign photo = page.profile.image | prepend: 'assets/img/' %}
       {% include figure.liquid path=photo alt=full_name sizes="(max-width: 700px) 92px, 180px" loading="eager" cache_bust=true %}
+      <a class="orbit-cat" href="{{ '/lab/' | relative_url }}" aria-label="Explore Hidden Signal, an interactive image experiment">
+        <canvas width="99" height="90" aria-hidden="true"></canvas>
+        <span>Try the lab ↗</span>
+      </a>
       <p>
         <i class="ti ti-map-pin" aria-hidden="true"></i> {{ page.profile.location }}
         <span>·</span> {{ page.profile.pronouns }}
@@ -57,6 +61,16 @@ layout: default
         </a>
       {% endfor %}
     </div>
+  </section>
+
+  <section class="signal-teaser" aria-labelledby="experiment-title">
+    <div class="signal-pitch">
+      <p class="signal-kicker"><i class="ti ti-flask" aria-hidden="true"></i> Interactive lab</p>
+      <h2 id="experiment-title">Hidden Signal</h2>
+      <p>Drag the divider to find a second picture hidden in the sunset.</p>
+      <a href="{{ '/lab/' | relative_url }}">Make your own <i class="ti ti-arrow-right" aria-hidden="true"></i></a>
+    </div>
+    <div class="signal-print">{% include signal.liquid %}</div>
   </section>
 
   <section id="projects" aria-labelledby="project-title">

@@ -12,16 +12,24 @@ export const places = [
 export const moonlet = { x: -16.5, z: -6, y: 2.4, r: 2.8 };
 export const stars = [
   [-5.25, 5.8],
-  [4, 6.8],
+  [1.03, 6.25],
   [8.25, 2.6],
   [-2.25, -0.2],
   [moonlet.x + 0.6, moonlet.z + 1.2],
 ];
 export const shore = (a) => 12 + 0.35 * Math.sin(7 * a) + 0.55 * Math.cos(a * 3) + 0.32 * Math.sin(5 * a);
 const distance = (x, z) => Math.hypot(x, z * 1.13);
-export const onLand = (x, z) => distance(x, z) < shore(Math.atan2(z * 1.13, x)) - 0.35;
+export const onLand = (x, z) => distance(x, z) < shore(Math.atan2(z * 1.13, x)) - 0.35 && !waterside(x, z);
 export const jetty = (x, z) => x > -2.55 && x < -0.55 && z > 9.1 && z < 11.83;
 export const satellite = (x, z) => Math.hypot(x - moonlet.x, z - moonlet.z) < moonlet.r - 0.2;
+const pondX = 3.88,
+  pondZ = 5.4,
+  pondRadius = 2.16,
+  pondStretch = 1.3;
+// Keep boots and meadow plants clear of the stone rim and the outlet to the falls.
+function waterside(x, z) {
+  return Math.hypot(x - pondX, (z - pondZ) / pondStretch) < pondRadius + 0.3 || (z > pondZ && x > 2.47 && x < 5.5);
+}
 function hill(x, z, cx, cz, r, s) {
   const t = T.MathUtils.clamp(1 - (Math.hypot(x - cx, z - cz) - r) / s, 0, 1);
   return t * t * (3 - 2 * t);
@@ -151,8 +159,8 @@ function tree(root, x, y, z, h, rng, blossom = false) {
 
 function waterfall(root, scene, rng) {
   const water = 0x4ccbd3;
-  const pond = group(root, 3.88, 0.1, 5.4);
-  pole(pond, water, 0, 0, 0, 2.16, 0.09, 2.16, 19).scale.z = 1.3;
+  const pond = group(root, pondX, 0.1, pondZ);
+  pole(pond, water, 0, 0, 0, pondRadius, 0.09, pondRadius, 19).scale.z = pondStretch;
   for (let i = 0; i < 22; i++) {
     const a = (i * tau) / 22;
     if (Math.abs(Math.cos(a)) < 0.52 && Math.sin(a) > 0) continue;
@@ -172,8 +180,9 @@ function waterfall(root, scene, rng) {
     const x = 2.84 + i * 0.15,
       z = 10.27 - 0.34 * (x - 3);
     const c = [0x5ce1e3, 0x6adddf, 0x51cbd6, 0x79e9e5][i % 4];
-    box(root, c, x, 0.08, (5.94 + z) / 2, 0.16, 0.13, z - 5.72);
-    box(root, c, x, -4.65, z, 0.16, 9.49, 0.23).rotation.x = -0.025;
+    // Tuck the streams below the pond surface. Adjacent strips share an edge.
+    box(root, c, x, 0.07, (5.94 + z) / 2, 0.15, 0.13, z - 5.72);
+    box(root, c, x, -4.65, z, 0.15, 9.49, 0.23).rotation.x = -0.025;
     rock(root, 0xdcffef, x, 0.15, z - 0.07, 0.2, rng(0.1, 0.28), 0.22);
     const m = box(scene, 0xc6ffff, x, -rng(0, 9), z + 0.28, 0.059, rng(0.5, 2.3), 0.05);
     seams.push(m);
@@ -242,11 +251,10 @@ export function buildIsland(scene) {
   for (const [x, z, h] of cherries) tree(root, x, ground(x, z) - 0.16, z, h, rng, true);
   // Wooden fences, lamp posts, a lookout platform and signal flag.
   for (const [x, z, len, angle] of [
-    [-8.6, 4.8, 3.1, 0.14],
+    [-8.62, 4.36, 3.02, 0.185],
     [-4.2, 5.6, 2.8, -0.22],
-    [1.7, 3.3, 1.65, 0.35],
     [-3.7, -1.1, 2.1, 0.14],
-    [5.8, -4.2, 2.6, 1.1],
+    [5.8, -4.2, 2.05, 1.1],
     [6.6, 4.1, 2.85, 0.34],
   ]) {
     let prev;

@@ -58,7 +58,6 @@ export function garden(root, { ground, onLand, places, stars, paving, trees, lam
   ];
   function meadow(x, z) {
     if (!onLand(x, z) || (z > 8.85 && x > -2.94 && x < -0.1)) return false;
-    if (Math.hypot(x - 3.88, (z - 5.4) / 1.3) < 2.46 || (z > 5.4 && x > 2.47 && x < 5.5)) return false;
     return !occupied.some(([px, pz, r]) => (x - px) ** 2 + (z - pz) ** 2 < r * r);
   }
 
@@ -138,10 +137,10 @@ export function garden(root, { ground, onLand, places, stars, paving, trees, lam
 
   // Groups of cattails and notched lily pads along the quiet side of the pond.
   for (const [x, z] of [
-    [1.88, 4.42],
-    [2.1, 7.14],
-    [5.83, 4.36],
-    [5.5, 6.94],
+    [1.41, 4.03],
+    [1.87, 7.34],
+    [6.37, 4.39],
+    [5.98, 6.95],
     [2.61, 8.45],
     [5.27, 8.04],
   ]) {

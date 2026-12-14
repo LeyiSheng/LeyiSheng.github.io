@@ -23,6 +23,13 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/lab/";
           },
+        },{id: "nav-world",
+          title: "World",
+          description: "Fly across Leyi Sheng’s Sky Isle with an astronaut cat. Discover research, code and experiments among the clouds.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/world/";
+          },
         },{id: "nav-cv",
           title: "CV",
           description: "",

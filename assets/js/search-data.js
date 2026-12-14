@@ -16,6 +16,13 @@ ninja.data = [{
           handler: () => {
             window.location.href = "/publications/";
           },
+        },{id: "nav-lab",
+          title: "Lab",
+          description: "Hidden Signal, an interactive image steganography experiment by Leyi Sheng. Explore the bits of a sunset and make a hidden postcard.",
+          section: "Navigation",
+          handler: () => {
+            window.location.href = "/lab/";
+          },
         },{id: "nav-cv",
           title: "CV",
           description: "",

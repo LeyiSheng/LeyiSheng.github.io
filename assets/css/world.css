@@ -578,3 +578,110 @@ h2 {
     padding: 12px 0;
   }
 }
+
+.choices,
+#panorama,
+#panorama div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.choices button {
+  gap: 0;
+}
+.choices span {
+  margin-left: 0.25em;
+}
+.choices svg {
+  margin-right: 8px;
+}
+#panorama {
+  position: absolute;
+  bottom: max(24px, var(--bottom));
+  left: 50%;
+  translate: -50% 0;
+}
+#panorama div {
+  background: #0d1c38b8;
+  backdrop-filter: blur(16px);
+  border: 1px solid #fff4;
+  border-radius: 100px;
+  box-shadow: var(--shadow);
+  gap: 0;
+  padding: 4px;
+}
+#panorama button[aria-pressed] {
+  box-shadow: none;
+}
+#panorama button[aria-pressed="false"] {
+  background: transparent;
+  color: white;
+}
+#panorama button[aria-pressed="false"]:hover {
+  background: #ffffff16;
+}
+#leave {
+  width: 44px;
+  padding: 0;
+}
+#content .route {
+  justify-content: space-between;
+  width: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  border-top: 1px solid #23294622;
+  padding: 0;
+  min-height: 50px;
+}
+#content .route::after {
+  content: "→";
+  color: #c62463;
+}
+#content .route:hover {
+  scale: 1;
+  color: #c62463;
+}
+@media (max-width: 600px), (max-height: 520px) {
+  .choices,
+  #panorama {
+    gap: 6px;
+  }
+  .choices button,
+  #panorama button[aria-pressed] {
+    font-size: 0.85rem;
+    padding: 0 12px;
+  }
+  .choices span {
+    display: none;
+  }
+  .choices svg {
+    margin-right: 5px;
+    width: 18px;
+    height: 18px;
+  }
+}
+@media (max-width: 375px) {
+  .choices button,
+  #panorama button[aria-pressed] {
+    padding: 0 8px;
+  }
+  .choices button:not(#explore) svg {
+    display: none;
+  }
+}
+@media (min-width: 961px) and (max-width: 1300px) {
+  .keys {
+    left: var(--left);
+    translate: none;
+  }
+}
+
+@media (min-width: 740px) and (max-height: 560px) {
+  #panorama {
+    right: var(--right);
+    left: auto;
+    translate: none;
+    bottom: var(--bottom);
+  }
+}

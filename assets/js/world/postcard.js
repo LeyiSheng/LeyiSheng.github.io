@@ -1,5 +1,5 @@
 // Take a clean shot immediately after rendering, while WebGL's back buffer is still valid.
-export function postcard(view, found, light) {
+export function postcard(view, found, light, friend) {
   const page = document.createElement("canvas");
   const w = view.width,
     h = view.height;
@@ -19,7 +19,7 @@ export function postcard(view, found, light) {
   ctx.fillText("Sky Isle", 6, 77);
   ctx.font = "600 19px Inter, sans-serif";
   ctx.fillStyle = "#495573";
-  ctx.fillText("Leyi Sheng   /   " + light, 270, 71);
+  ctx.fillText("Leyi Sheng   /   " + light + (friend ? " with " + friend : ""), 270, 71);
   ctx.fillStyle = "#c5295c";
   ctx.textAlign = "right";
   ctx.font = "bold 20px monospace";
@@ -45,7 +45,7 @@ export function postcard(view, found, light) {
   page.toBlob((blob) => {
     if (!blob) return;
     const a = document.createElement("a");
-    a.download = "Sky-Isle-" + date.replaceAll(" ", "-") + ".png";
+    a.download = "Sky-Isle-" + (friend ? friend + "-" : "") + date.replaceAll(" ", "-") + ".png";
     a.href = URL.createObjectURL(blob);
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);

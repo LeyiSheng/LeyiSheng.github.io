@@ -1,12 +1,13 @@
 // Run with Node 22.7+ after moving scenery or changing a landing spot.
 import assert from "node:assert/strict";
-import { Scene, Vector3 } from "../assets/js/world/three.module.min.js";
+import { PerspectiveCamera, Scene, Vector3 } from "../assets/js/world/three.module.min.js";
 import { buildIsland, ground, home, lookout, places, stars, stops, satellite } from "../assets/js/world/island.js";
+import { friends, pets } from "../assets/js/world/pets.js";
 import { navigation } from "../assets/js/world/navigation.js";
 
 const { obstacles } = buildIsland(new Scene());
 const { canStand, canFly, cruise, walk } = navigation(obstacles);
-const targets = [...places.map((p) => p.door), ...stars, lookout.landing, ...stops.map((s) => s.landing)];
+const targets = [...places.map((p) => p.door), ...stars, lookout.landing, ...stops.map((s) => s.landing), ...friends.map((f) => f.landing)];
 for (const point of targets) assert(canStand(...point), "Obstructed landing: " + point);
 for (const o of obstacles) {
   const x = o.x + (o.dx ?? 0) / 2,
@@ -15,6 +16,27 @@ for (const o of obstacles) {
   assert(canFly(x, 12, z));
 }
 assert(!canStand(3.88, 5.4) && !canStand(4.1, 9.35), "Pond or stream can be entered");
+const pals = pets(new Scene(), canStand);
+const camera = new PerspectiveCamera();
+const player = new Vector3(home.landing[0], 0.085, home.landing[1]);
+for (const {
+  landing: [x, z],
+  name,
+} of friends) {
+  assert(
+    stars.every(([sx, sz]) => Math.hypot(x - sx, z - sz) > 1.08),
+    name + " greeting collects a star"
+  );
+}
+// Exercise a complete loop using the same paths and easing as the live scene.
+for (let i = 0; i < 620; i++) {
+  pals.update(i / 30, 1 / 30, player, null, 0, camera, false);
+  for (const { model, info } of pals.companions) {
+    const { x, z } = model.position;
+    if (info.species === "Duck") assert(Math.hypot(x - 3.88, (z - 5.4) / 1.3) < 1.68, "Duck left the pond");
+    else assert(canStand(x, z), info.name + " trail obstructed");
+  }
+}
 const bank = { x: 1, z: 5.4 };
 walk(bank, 7, 0);
 assert(bank.x < 1.5, "Walked across pond");
@@ -53,4 +75,4 @@ for (const a of points)
       assert(canFly(p.x, y, p.z), "Obstructed flight: " + [p.x, p.z]);
     }
   }
-console.log("Sky Isle: walking routes, water, obstacles and island flights passed.");
+console.log("Sky Isle: walking routes, animal trails, water, obstacles and island flights passed.");

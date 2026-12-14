@@ -275,7 +275,7 @@ export function buildIsland(scene) {
   // Wooden fences, lamp posts, a lookout platform and signal flag.
   for (const [x, z, len, angle] of [
     [-8.62, 4.36, 3.02, 0.185],
-    [-4.2, 5.6, 2.8, -0.22],
+    [-4.2, 5.6, 1.34, -0.19],
     [-3.7, -1.1, 2.1, 0.14],
     [5.8, -4.2, 2.05, 1.1],
     [7.1, 4.1, 1.7, 0.34],
@@ -299,7 +299,7 @@ export function buildIsland(scene) {
     [-3.35, 3.27],
     [0.59, 0.37],
     [5.24, 2.14],
-    [-1.85, 6.9],
+    [-2.86, 6.7],
     [-7.42, 3.64],
     [8.93, -2.1],
     [2, -6.7],

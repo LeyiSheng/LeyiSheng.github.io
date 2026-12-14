@@ -9,7 +9,7 @@
     <main id="game" aria-label="Sky Isle, a tiny floating world">
       <canvas
         id="view"
-        aria-label="A floating island with an observatory, a workshop, a lighthouse and a jetpack cat. Use the guide for controls."
+        aria-label="A floating island with an observatory, a workshop, a lighthouse and a jetpack cat with three animal friends. Use the guide for controls."
       ></canvas>
       <div id="welcome" role="status">
         <strong>Sky Isle</strong>
@@ -92,7 +92,7 @@
               Bridge<span> view</span>
             </button>
           </div>
-          <span id="hint">Drag to orbit · Scroll to zoom · Pick a landmark</span>
+          <span id="hint">Drag to orbit · Scroll to zoom · Tap a pet or landmark</span>
         </footer>
         <div id="panorama" hidden>
           <div role="group" aria-label="Bridge view">
@@ -151,7 +151,8 @@
       <a href="{{ '/publication/2026-05-04-Stego.html' | relative_url }}">Read Stego Battlefield</a>
     </template>
     <template id="routes">
-      <p>Choose a landing spot to fly there.</p>
+      <p>Meet a friend for a photo, or fly to a landing spot.</p>
+      <div class="friends" role="group" aria-label="Island friends"></div>
     </template>
     <template id="help">
       <p>Visit the three buildings and find five golden stars. One is on a tiny island with a pink flag. Collect them all for a surprise.</p>
@@ -161,6 +162,10 @@
       </p>
       <p>
         <b>Move.</b> Use WASD, arrow keys or the touch stick. Press Space or Fly to take off and land. Press E at a glowing dot, or M for the map.
+      </p>
+      <p>
+        <b>Friends.</b> Tap the cat to wave. Tap a pet or press E nearby to pose together. Choose a friend under Islands, then tap the camera to save
+        a postcard.
       </p>
       <p>
         <b>Islands.</b> Pick a destination on the map or fly out on your own. Visit the bridge to watch the sunset, stars or aurora. Drag to frame

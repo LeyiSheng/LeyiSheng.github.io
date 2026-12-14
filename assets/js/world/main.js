@@ -2,6 +2,7 @@ import * as T from "./three.module.min.js";
 import { buildIsland, ground, jetty, lookout, places, home, stops } from "./island.js";
 import { islets } from "./islets.js";
 import { navigation } from "./navigation.js";
+import { pets } from "./pets.js";
 import { explorer } from "./explorer.js";
 import { sky } from "./sky.js";
 import { magic, chimes } from "./effects.js";
@@ -44,6 +45,7 @@ function start() {
   const { canStand, canFly, walk, altitude, cruise } = navigation(obstacles);
   const effects = magic(scene, atmosphere, lamps);
   const cat = explorer(T);
+  const pals = pets(scene, canStand);
   const actor = cat.model;
   scene.add(actor);
   actor.position.set(home.landing[0], 0.085, home.landing[1]);
@@ -64,7 +66,9 @@ function start() {
     pan = 0,
     lift = 0,
     transit = null,
-    near = null;
+    near = null,
+    pose = null,
+    greeting = 0;
   let yaw = -0.14,
     pitch = 0.49,
     zoom = 1,
@@ -138,13 +142,44 @@ function start() {
     if (Math.hypot(p.x - lookout.landing[0], p.z - lookout.landing[1]) < 0.15 && !fly && !isMap) setVista(skies[0]);
     else travel(lookout.landing, lookout);
   }
+  function greet(friend) {
+    if (friend && (fly || Math.hypot(p.x - friend.info.landing[0], p.z - friend.info.landing[1]) > 0.38)) {
+      return travel(friend.info.landing, friend);
+    }
+    if (isMap) map(false);
+    stopMoving();
+    if (friend) {
+      yaw = friend.info.angle;
+      pitch = friend.info.pitch;
+    }
+    pose = friend;
+    greeting = 2.6;
+    if (friend) zoom = 0.69;
+    actor.rotation.y = yaw;
+    audio.play([7, 14, 16]);
+    if (friend) say("Hello, " + friend.info.name + "!", 1800);
+  }
   function enter() {
     if (near === lookout) bridge();
+    else if (near?.info) greet(near);
     else if (near) visit(near);
   }
   function routes() {
     show("routes", "Island hopping", "Sky Isle");
 
+    for (const friend of pals.companions) {
+      const b = document.createElement("button");
+      const detail = document.createElement("small");
+      b.textContent = friend.info.name;
+      b.dataset.pet = friend.info.species.toLowerCase();
+      detail.textContent = friend.info.species;
+      b.append(detail);
+      b.onclick = () => {
+        panel.close();
+        greet(friend);
+      };
+      $("#content .friends").append(b);
+    }
     for (const stop of stops) {
       const b = document.createElement("button");
       b.className = "route";
@@ -157,6 +192,8 @@ function start() {
     }
   }
   function map(value) {
+    pose = null;
+    greeting = 0;
     isMap = value;
     transit = null;
     stopMoving();
@@ -168,6 +205,9 @@ function start() {
     else $("#explore").blur();
   }
   function setFly(value) {
+    if (pose || greeting > 0) zoom = 1;
+    pose = null;
+    greeting = 0;
     fly = value;
     $("#fly").textContent = value ? "Land" : "Fly";
     $("#fly").setAttribute("aria-pressed", value);
@@ -189,8 +229,8 @@ function start() {
     const d = Math.hypot(p.x - x, p.z - z);
     const end = v3(x, ground(x, z) + 0.085, z);
     transit = { start: p.clone(), end, cruise: cruise(p, end), elapsed: 0, duration: reduced ? 0.01 : clamp(0.68 + d * 0.07, 1, 3.1), place };
-    yaw = place?.angle ?? -0.12;
-    pitch = 0.48;
+    yaw = place?.info?.angle ?? place?.angle ?? -0.12;
+    pitch = place?.info?.pitch ?? 0.48;
     if (islets.includes(place)) {
       pitch = 0.32;
       zoom = 1.42;
@@ -230,6 +270,7 @@ function start() {
         setFly(false);
         actor.rotation.y = yaw;
         if (ride.place === lookout) setVista(skies[0]);
+        else if (ride.place?.info) greet(ride.place);
         else if (ride.place?.door) visit(ride.place);
         else if (ride.place) say(ride.place.name);
       }
@@ -239,6 +280,11 @@ function start() {
       .add(stick)
       .clampLength(0, 1);
     if (input.lengthSq() > 0.001 && !transit && !panel.open) {
+      if (pose || greeting > 0) {
+        zoom = 1;
+        greeting = 0;
+        pose = null;
+      }
       const dx = input.x * Math.cos(yaw) + input.y * Math.sin(yaw);
       const dz = input.y * Math.cos(yaw) - input.x * Math.sin(yaw);
       const speed = dt * (fly ? 8.7 : 4.8);
@@ -263,15 +309,20 @@ function start() {
     shadow.visible = canStand(p.x, p.z);
     shadow.position.set(p.x, base + 0.132, p.z);
     shadow.material.opacity = 0.26 - 0.16 * height;
-    cat.animate(t, input.length(), height);
+    greeting = Math.max(0, greeting - dt);
+    const joy = reduced ? Number(greeting > 0) : T.MathUtils.smoothstep(greeting, 0, 0.5) * (1 - T.MathUtils.smoothstep(greeting, 2.22, 2.6));
+    cat.animate(t, input.length(), height, joy);
+    pals.update(t, dt, p, pose, joy, camera, reduced);
     if (!transit && !panel.open && !isMap && !vista) {
       for (const gem of gems) if (gem.g.visible && Math.hypot(p.x - gem.x, p.z - gem.z) < 1.08) capture(gem);
     }
     const door = transit || fly ? null : jetty(p.x, p.z) ? lookout : places.find((q) => Math.hypot(p.x - q.door[0], p.z - q.door[1]) < 1.38);
-    if (near !== door) {
-      near = door;
+    const next = fly || transit ? null : (door ?? pose ?? pals.nearby(p));
+    if (near !== next) {
+      near = next;
       $("#enter").hidden = !near;
-      if (near) $("#enter").textContent = near === lookout ? "Bridge view" : "Visit " + pins[places.indexOf(near)].textContent.trim();
+      if (near?.info) $("#enter").textContent = "Hi, " + near.info.name + "!";
+      else if (near) $("#enter").textContent = near === lookout ? "Bridge view" : "Visit " + pins[places.indexOf(near)].textContent.trim();
     }
   }
 
@@ -302,6 +353,10 @@ function start() {
     follow += (Number(!isMap) - follow) * k;
     const onIslet = !fly && islets.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r);
     const target = isMap ? v3(-1.45, 1.45, 0) : p.clone().add(v3(0, onIslet ? 2.28 : 1.34, 0));
+    if (pose) {
+      target.lerp(pose.place, 0.5);
+      target.y = (p.y + pose.place.y) / 2 + 1;
+    }
     center.lerp(target, k);
     // Widen the vertical view in portrait so the camera stays clear of the outer islands.
     const portrait = clamp((1.0 - camera.aspect) / 0.5, 0, 1);
@@ -310,7 +365,9 @@ function start() {
     camera.fov = T.MathUtils.radToDeg(fov);
     camera.updateProjectionMatrix();
     const orbitDistance = Math.max(38.5, 50.8 / (camera.aspect * wide)) * (1 - portrait * 0.112);
-    const distance = zoom * T.MathUtils.lerp(orbitDistance, Math.max(8.7, 5.9 / camera.aspect) + height * 2.2, follow);
+    // Allow for the cat's outstretched paw and a margin on narrow screens.
+    const framing = pose ? (p.distanceTo(pose.place) + 1.95) / (2 * Math.tan((39 * Math.PI) / 360) * 0.69) : 5.9;
+    const distance = zoom * T.MathUtils.lerp(orbitDistance, Math.max(8.7, framing / camera.aspect) + height * 2.2, follow);
     const tilt = clamp(pitch + (1 - follow) * (0.19 * portrait - night * 0.17), 0.075, 1.29);
     const offset = new T.Vector3().setFromSphericalCoords(distance, Math.PI / 2 - tilt, yaw + 0.235 * portrait * (1 - follow));
     if (!isMap && follow > 0.8) {
@@ -394,13 +451,35 @@ function start() {
     let gem,
       best = touch ? 24 : 20;
     for (const g of gems) {
-      if (!g.g.visible) continue;
+      if (pose || !g.g.visible) continue;
       const d = delta(project(g.g.position));
       if (d < best) {
         gem = g;
         best = d;
       }
     }
+    let buddy;
+    const screenHeight = (viewHeight * camera.projectionMatrix.elements[5]) / 2;
+    for (const friend of pals.companions) {
+      const point = friend.model.position.clone();
+      point.y += friend.info.eye;
+      const d = delta(project(point));
+      const radius = (screenHeight * 0.59) / camera.position.distanceTo(point);
+      if (d < Math.max(touch ? 21 : 15, radius) && ((!buddy && !gem) || d < best)) {
+        buddy = friend;
+        best = d;
+      }
+    }
+    const head = p.clone().add(v3(0, 1.12, 0));
+    const catDistance = delta(project(head));
+    if (
+      !transit &&
+      !fly &&
+      catDistance < Math.max(touch ? 18 : 12, (screenHeight * 0.72) / camera.position.distanceTo(head)) &&
+      (!(gem || buddy) || catDistance < best)
+    )
+      return greet(null);
+    if (buddy && !transit) return greet(buddy);
     for (const { dot, place } of effects.markers) {
       if (dot.visible && delta(project(dot.position)) < (touch ? 18 : 12)) {
         if (place === lookout) return bridge();
@@ -517,7 +596,8 @@ function start() {
   };
   $("#photo").onclick = () => {
     renderer.render(scene, camera);
-    postcard(canvas, found, vista?.textContent ?? (night > 0.5 ? (found === gems.length ? "Aurora" : "Moonlight") : "Daylight"));
+    const light = vista?.textContent ?? (night > 0.5 ? (found === gems.length ? "Aurora" : "Moonlight") : "Daylight");
+    postcard(canvas, found, light, pose?.info.name);
     audio.play([12, 19]);
     say("Postcard captured", 1400);
   };
@@ -530,7 +610,7 @@ function start() {
     }
   };
   pins.forEach((b, i) => (b.onclick = () => travel(places[i].door, places[i])));
-  if (touch) $("#hint").textContent = "Drag to orbit · Pinch to zoom · Tap a landmark";
+  if (touch) $("#hint").textContent = "Drag to orbit · Pinch to zoom · Tap a pet";
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
     renderer.setAnimationLoop(null);
@@ -552,7 +632,7 @@ function start() {
     flow(t);
     animateIslets(t);
     atmosphere.update(camera, t, night, aurora, sunset);
-    effects.animate(t, dt, night + sunset * 0.58, camera, actor, !!vista);
+    effects.animate(t, dt, night + sunset * 0.58, camera, actor, !!(vista || pose));
     renderer.render(scene, camera);
   }
   $("#welcome").hidden = true;

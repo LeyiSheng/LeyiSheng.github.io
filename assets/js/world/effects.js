@@ -26,9 +26,10 @@ export function magic(scene, sky, lamps) {
   const geo = new T.ExtrudeGeometry(shape, { depth: 0.102, bevelSegments: 1, bevelSize: 0.044, bevelThickness: 0.042 });
   const gold = lit(0xffb619);
   const glint = lit(0xffed7f);
+  const constellation = group(scene);
   const gems = stars.map(([x, z]) => {
     const y = ground(x, z) + 1.28;
-    const g = group(scene, x, y, z);
+    const g = group(constellation, x, y, z);
     part(g, geo, gold);
     const face = part(g, geo, glint, 0, 0, 0.094);
     face.scale.set(0.78, 0.78, 0.63);
@@ -82,6 +83,7 @@ export function magic(scene, sky, lamps) {
     beacon.material.opacity = 0.15 + 0.78 * night;
     rotor.rotation.y = t * 0.76;
     ray.material.opacity = 0.17 * night;
+    constellation.visible = !scenic;
     for (const [i, { g, y }] of gems.entries()) {
       g.rotation.y = t * 1.13 + i * 0.84;
       g.position.y = y + 0.18 * Math.sin(t * 2.4 + i);

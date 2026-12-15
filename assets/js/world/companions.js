@@ -1,115 +1,235 @@
 import * as T from "./three.module.min.js";
-import { at, bake, lit, part, triangles } from "./kit.js";
+import { at, bake, lit, part, randomizer } from "./kit.js";
 
-const white = 0xfffcf3,
-  blush = 0xff8894,
-  ink = 0x23182a;
-const fur = new T.SphereGeometry(1, 14, 10);
-const small = new T.SphereGeometry(1, 10, 6);
-const detail = new T.SphereGeometry(1, 8, 4);
-const glint = lit(0xfffaff);
+const milk = 0xfff2dc,
+  thread = 0x492a2d,
+  petal = 0xfaafb1;
+const glint = lit(0xfff9ec);
+const sides = [-1, 1];
 
-// Paint in joint-local space, then collapse everything that moves together.
-// Moving pets must stay out of Sky Isle's static shadow map.
+// A fine felt nap follows each joint. Mipmaps fade the fibres out at map scale.
+const felt = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+const rng = randomizer(752);
+const nap = new T.DataTexture(
+  Uint8Array.from({ length: 128 * 128 }, () => rng(0, 256)),
+  128,
+  128,
+  T.RedFormat
+);
+nap.wrapS = nap.wrapT = T.RepeatWrapping;
+nap.generateMipmaps = true;
+nap.minFilter = T.LinearMipmapLinearFilter;
+nap.magFilter = T.LinearFilter;
+nap.needsUpdate = true;
+felt.onBeforeCompile = (shader) => {
+  shader.uniforms.nap = { value: nap };
+  const varyings = "varying vec3 fabric, pile;\n";
+  shader.vertexShader =
+    varyings + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n fabric=position; pile=normal*normal;");
+  shader.fragmentShader =
+    varyings +
+    "uniform sampler2D nap;\n" +
+    shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `vec3 grain=vec3(texture2D(nap,fabric.zy*1.46).r,
+                     texture2D(nap,fabric.xz*1.51).r,
+                     texture2D(nap,fabric.xy*1.48).r);
+     float fuzz=dot(pile,grain-.5);
+     float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
+     outgoingLight*=.95+.21*fuzz;
+     outgoingLight+=sqrt(diffuseColor.rgb)*(.04+rim*(.18+.18*fuzz));
+     #include <opaque_fragment>`
+    );
+};
+
+// Batch colour panels in the space of each joint, keeping the plush normals smooth.
 function joint(parent, x, y, z, paint) {
-  const parts = new T.Group();
-  paint(parts);
-  const pivot = bake(parts);
-  for (const mesh of pivot.children) mesh.castShadow = false;
-  return at(parent, pivot, x, y, z);
-}
-function oval(g, color, x, y, z, w, h = w, d = w) {
-  const extent = Math.max(w, h, d);
-  const mesh = part(g, extent < 0.043 ? detail : extent < 0.22 ? small : fur, color, x, y, z);
-  mesh.scale.set(w, h, d);
-  return mesh;
+  const raw = new T.Group();
+  paint(raw);
+  const node = bake(raw);
+  for (const m of node.children) {
+    m.castShadow = false;
+    if (!m.material.isMeshBasicMaterial) m.material = felt;
+  }
+  return at(parent, node, x, y, z);
 }
 
-// Both eyes blink around one horizontal pivot. Catchlights stay legible at night.
-function eyes(head, spacing, y, z, size, phase) {
-  const pair = joint(head, 0, y, z, (g) => {
-    for (const sign of [-1, 1]) {
-      const eye = new T.Group();
-      at(g, eye, spacing * sign, 0, 0);
-      eye.rotation.y = sign * 0.39;
-      oval(eye, ink, 0, 0, 0, 0.87 * size, 1.08 * size, 0.62 * size);
-      oval(eye, 0x995844, 0, -0.51 * size, 0.48 * size, 0.49 * size, 0.28 * size, 0.088 * size);
-      oval(eye, glint, -0.22 * size, 0.39 * size, 0.55 * size, 0.29 * size);
-      oval(eye, glint, 0.29 * size, -0.34 * size, 0.59 * size, 0.115 * size);
+const tiny = new T.SphereGeometry(1, 8, 6),
+  small = new T.SphereGeometry(1, 14, 10),
+  round = new T.SphereGeometry(1, 22, 14);
+function puff(g, c, x, y, z, w, h = w, d = w) {
+  const r = Math.max(w, h, d);
+  const m = part(g, r < 0.04 ? tiny : r < 0.2 ? small : round, c, x, y, z);
+  m.scale.set(w, h, d);
+  return m;
+}
+function stitch(g, c, points, r) {
+  const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(...p)));
+  part(g, new T.TubeGeometry(curve, points.length * 3, r, 6), c);
+}
+
+// Pinch or plump the stuffing and dye it in one continuous piece.
+function sculpt(g, x, y, z, w, h, d, color, warp, segments = 24) {
+  const geo = new T.SphereGeometry(1, segments, segments * 0.625);
+  const p = geo.attributes.position,
+    colors = new Float32Array(p.count * 3),
+    pigment = new T.Color();
+  for (let i = 0; i < p.count; i++) {
+    const u = p.getX(i),
+      v = p.getY(i),
+      f = p.getZ(i);
+    const [a, b, c] = warp(u, v, f);
+    p.setXYZ(i, a * w, b * h, c * d);
+    const dye = typeof color === "function" ? color(a, b, c) : color;
+    const shade = 0.81 + 0.19 * T.MathUtils.smoothstep(b, -1, 0.1);
+    pigment
+      .set(dye)
+      .multiplyScalar(shade)
+      .toArray(colors, i * 3);
+  }
+  geo.computeVertexNormals();
+  // The sphere duplicates its seam and its poles for texture coordinates.
+  const n = geo.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    if (i <= segments || i >= p.count - segments - 1) n.setXYZ(i, 0, Math.sign(p.getY(i)), 0);
+    else if (i % (segments + 1) === 0) {
+      const avg = new T.Vector3()
+        .fromBufferAttribute(n, i)
+        .add(new T.Vector3().fromBufferAttribute(n, i + segments))
+        .normalize();
+      for (const j of [i, i + segments]) n.setXYZ(j, avg.x, avg.y, avg.z);
+    }
+  }
+  geo.setAttribute("color", new T.BufferAttribute(colors, 3));
+  return part(g, geo, felt, x, y, z);
+}
+
+// Reuse two swatches per colour gradient; sculpt copies the result into the mesh.
+function dyeBlend(from, to) {
+  const base = new T.Color(from),
+    tint = new T.Color(to),
+    mix = new T.Color();
+  return (amount) => mix.copy(base).lerp(tint, amount);
+}
+
+const plump = (x, y, z) => [x * (1 - 0.14 * y), y, z * (1 - 0.1 * y)];
+const squash = (x, y, z) => [x * (1 - 0.14 * y + 0.07 * y * y), y, z * (1 - 0.08 * y + 0.07 * y * y)];
+function face(g, w, h, d, color) {
+  sculpt(g, 0, 0, 0, w, h, d, color, squash, 48);
+  // Locate the sewing points on the curved face, even at the chubby cheeks.
+  return (x, y) => {
+    const v = y / h;
+    const u = x / w / (1 - 0.14 * v + 0.07 * v * v);
+    return d * Math.sqrt(Math.max(0, 1 - u * u - v * v)) * (1 - 0.08 * v + 0.07 * v * v);
+  };
+}
+function buttons(head, surface, spacing, y, r, phase) {
+  const eyes = joint(head, 0, y, surface(spacing, y), (g) => {
+    for (const s of sides) {
+      const eye = at(g, new T.Group(), s * spacing, 0, 0);
+      eye.rotation.y = s * 0.36;
+      puff(eye, 0x301f25, 0, 0, 0, r, r * 1.08, r * 0.56);
+      puff(eye, glint, -0.23 * r, 0.34 * r, 0.52 * r, 0.205 * r);
     }
   });
   return (t, joy) => {
-    const open = joy > 0.05 ? 1 : T.MathUtils.smoothstep(Math.abs(Math.cos(0.87 * t + phase)), 0, 0.085);
-    pair.scale.y = 0.085 + 0.915 * open * (1 - 0.17 * joy);
+    const blink = T.MathUtils.smoothstep(Math.abs(Math.cos(t * 0.83 + phase)), 0.005, 0.081);
+    eyes.scale.y = joy > 0.05 ? 1 : 0.09 + 0.91 * blink;
   };
 }
 
+function smile(g, surface, y, size, nose) {
+  const z = surface(0, y);
+  puff(g, nose, 0, y, z + 0.006, size * 0.63, size * 0.43, size * 0.34);
+  stitch(
+    g,
+    thread,
+    [
+      [0, y, z + 0.01],
+      [0, y - size * 0.55, surface(0, y - size * 0.55) + 0.004],
+    ],
+    size * 0.104
+  );
+  for (const s of sides) {
+    const pts = [
+      [0, -0.47],
+      [0.38, -0.8],
+      [0.73, -0.8],
+      [1, -0.55],
+    ].map(([a, b]) => {
+      const px = a * s * size,
+        py = y + b * size;
+      return [px, py, surface(px, py) + 0.004];
+    });
+    stitch(g, thread, pts, size * 0.105);
+  }
+}
+
 export function corgi() {
-  const ginger = 0xffa648,
-    cream = 0xffefc0,
-    teal = 0x16b7ac;
+  const caramel = 0xe89b53,
+    toast = 0xbd6635,
+    sage = 0x489c91;
   const model = new T.Group();
-  const body = joint(model, 0, 0.32, 0, (g) => {
-    oval(g, ginger, 0, 0.006, -0.054, 0.266, 0.22, 0.432);
-    oval(g, cream, 0, -0.06, 0.018, 0.239, 0.161, 0.358);
-    oval(g, white, 0, 0, 0.216, 0.211, 0.193, 0.174);
-    oval(g, teal, 0, 0.089, 0.216, 0.259, 0.082, 0.206);
-    triangles(g, [[[-0.181, 0.07, 0.379], [0.181, 0.07, 0.379], [0, -0.094, 0.395], teal]]);
-    oval(g, 0xffcd42, 0, -0.002, 0.406, 0.042, 0.042, 0.014);
-    for (const sign of [-1, 1]) oval(g, teal, 0.244, 0.09 + sign * 0.036, 0.09, 0.061, 0.048, 0.111).rotation.x = sign * 0.5;
+  const body = joint(model, 0, 0.315, 0, (g) => {
+    sculpt(g, 0, 0, -0.05, 0.335, 0.251, 0.453, (x, y, z) => (y < -0.16 || z > 0.6 ? milk : caramel), plump);
+    puff(g, sage, 0, 0.066, 0.208, 0.342, 0.092, 0.279);
+    // Soft folded kerchief and embroidered button.
+    sculpt(g, 0, -0.014, 0.411, 0.216, 0.121, 0.077, sage, (x, y, z) => [x * (1 + 0.71 * y), y, z]);
+    puff(g, 0xffc963, 0, -0.04, 0.483, 0.04, 0.04, 0.016);
+    for (const s of sides) puff(g, sage, 0.294, 0.078 + s * 0.047, 0.079, 0.093, 0.045, 0.117).rotation.x = s * 0.58;
   });
-  const tail = joint(body, 0, 0.07, -0.388, (g) => {
-    oval(g, ginger, 0, 0.045, -0.105, 0.094, 0.091, 0.149).rotation.x = 0.5;
-    oval(g, white, 0, 0.12, -0.219, 0.071, 0.079, 0.086);
+  const tail = joint(body, 0, 0.065, -0.376, (g) => {
+    sculpt(g, 0, 0.074, -0.081, 0.136, 0.143, 0.155, (x, y, z) => (y > 0.31 ? milk : caramel), plump);
   });
-  const feet = [-1, 1].map((side) =>
-    joint(model, 0, 0.224, 0, (g) => {
-      for (const end of [-1, 1]) {
-        const x = 0.158 * side * end,
-          z = 0.254 * end - 0.017;
-        oval(g, ginger, x, -0.036, z, 0.097, 0.14, 0.106);
-        oval(g, white, x, -0.145, z + 0.02, 0.092, 0.079, 0.117);
-      }
+  const feet = sides.map((side) =>
+    joint(model, 0, 0.111, 0, (g) => {
+      for (const end of sides)
+        sculpt(g, 0.178 * side * end, 0, 0.26 * end - 0.023, 0.126, 0.111, 0.147, (x, y, z) => (y > 0.38 && end < 0 ? caramel : milk), plump, 16);
     })
   );
-  const head = joint(body, 0, 0.314, 0.211, (g) => {
-    oval(g, ginger, 0, 0, 0, 0.337, 0.279, 0.287);
-    oval(g, white, 0, 0.068, 0.145, 0.074, 0.203, 0.154);
-    oval(g, white, 0, -0.115, 0.068, 0.302, 0.164, 0.24);
-    oval(g, ink, 0, -0.122, 0.297, 0.088, 0.078, 0.046);
-    oval(g, 0xff6186, 0, -0.17, 0.33, 0.053, 0.066, 0.023);
-    for (const s of [-1, 1]) {
-      oval(g, white, s * 0.067, -0.069, 0.277, 0.105, 0.079, 0.071);
-      oval(g, blush, s * 0.219, -0.066, 0.222, 0.056, 0.027, 0.018).rotation.y = s * 0.61;
-      oval(g, cream, s * 0.15, 0.117, 0.216, 0.056, 0.03, 0.026).rotation.y = s * 0.46;
+  let surface;
+  const coat = dyeBlend(milk, caramel);
+  const head = joint(body, 0, 0.324, 0.225, (g) => {
+    surface = face(g, 0.428, 0.325, 0.33, (x, y, z) => {
+      const u = Math.abs(x);
+      const blaze = 0.135 + 0.23 * Math.exp(-((y + 0.22) ** 2) * 11);
+      const edge = Math.min(y + 0.49 - 0.24 * u, z > 0.18 ? u - blaze : 1);
+      return coat(T.MathUtils.smoothstep(edge, -0.065, 0.065));
+    });
+    for (const s of sides) {
+      puff(g, milk, s * 0.193, 0.062, surface(0.193, 0.062), 0.043, 0.018, 0.014).rotation.set(-0.22, s * 0.36, -s * 0.15);
     }
-    oval(g, ink, 0, -0.029, 0.342, 0.064, 0.044, 0.043);
-    oval(g, 0x826474, -0.017, -0.013, 0.379, 0.024, 0.01, 0.008);
+    smile(g, surface, -0.078, 0.078, 0x392630);
   });
-  const blink = eyes(head, 0.153, 0.024, 0.253, 0.061, 0.19);
-  const ear = new T.Shape();
-  ear.moveTo(-0.136, 0);
-  ear.quadraticCurveTo(-0.06, 0.304, 0, 0.304);
-  ear.quadraticCurveTo(0.06, 0.304, 0.136, 0);
-  ear.closePath();
-  const shell = new T.ExtrudeGeometry(ear, { depth: 0.042, bevelSize: 0.017, bevelThickness: 0.02, bevelSegments: 2, curveSegments: 6 });
-  const ears = [-1, 1].map((s) =>
-    joint(head, s * 0.192, 0.147, -0.049, (g) => {
-      part(g, shell, ginger);
-      part(g, shell, 0xf88972, 0, 0.032, 0.037).scale.set(0.64, 0.68, 0.47);
+  const blink = buttons(head, surface, 0.181, -0.042, 0.039, 0.18);
+  const ears = sides.map((s) =>
+    joint(head, 0.247 * s, 0.164, -0.038, (g) => {
+      sculpt(
+        g,
+        0,
+        0.095,
+        0,
+        0.155,
+        0.207,
+        0.099,
+        (x, y, z) => {
+          if (z > 0.6 && x * x * 2.3 + y * y < 0.57) return 0xed9a81;
+          return y > 0.52 ? toast : caramel;
+        },
+        (x, y, z) => [x * (1 - 0.42 * y), y, z * (1 - 0.28 * y)]
+      );
     })
   );
   function animate(t, motion = 0, joy = 0) {
     const step = Math.sin(t * 10.5) * motion;
-    const pep = Math.sin(t * 13) * joy;
-    body.position.y = 0.32 + 0.008 * Math.sin(3 * t) + 0.038 * Math.abs(step) + 0.044 * Math.abs(pep);
-    head.rotation.set(-0.103 + 0.055 * step - 0.19 * joy, 0.14 * Math.sin(1.7 * t), 0.056 * Math.sin(2.1 * t) + joy * 0.205);
-    tail.rotation.y = Math.sin(t * 8.3) * 0.51 + joy * 0.7 * Math.sin(t * 17);
-    tail.rotation.x = joy * 0.32;
-    for (let i = 0; i < 2; i++) {
-      feet[i].position.y = 0.224 + Math.max(0, i ? step : -step) * 0.061;
-      feet[i].position.z = (i ? -1 : 1) * motion * 0.093 * Math.cos(t * 10.5);
-      ears[i].rotation.z = (i ? -1 : 1) * (0.32 + 0.043 * Math.sin(t * 3 + i) + 0.18 * joy + 0.071 * pep);
+    body.position.y = 0.315 + 0.006 * Math.sin(t * 3) + 0.027 * Math.abs(step) + joy * 0.012 * Math.sin(t * 9);
+    body.rotation.z = step * 0.043;
+    head.rotation.set(-0.13 - 0.13 * joy + 0.04 * step, 0.12 * Math.sin(1.6 * t), 0.052 * Math.sin(t * 2) + joy * 0.19);
+    tail.rotation.y = Math.sin(t * 7) * (0.4 + joy * 0.64);
+    for (const [i, s] of sides.entries()) {
+      feet[i].position.y = 0.111 + 0.065 * Math.max(0, s * step);
+      feet[i].position.z = s * motion * 0.08 * Math.cos(t * 10.5);
+      ears[i].rotation.z = -s * (0.45 + 0.037 * Math.sin(3 * t + i) + 0.17 * joy);
     }
     blink(t, joy);
   }
@@ -118,54 +238,58 @@ export function corgi() {
 }
 
 export function bunny() {
+  const ivory = 0xfff6eb,
+    rose = 0xd5797a;
   const model = new T.Group();
-  const body = joint(model, 0, 0.291, 0, (g) => {
-    oval(g, white, 0, 0, -0.045, 0.216, 0.24, 0.263);
-    oval(g, 0xffdfd9, 0, -0.044, 0.104, 0.159, 0.155, 0.122);
-    oval(g, white, 0, -0.027, -0.306, 0.119);
-    for (const s of [-1, 1]) {
-      oval(g, white, s * 0.156, -0.071, -0.13, 0.1, 0.169, 0.14);
-      oval(g, white, s * 0.149, -0.211, 0.032, 0.103, 0.08, 0.178);
-      oval(g, white, s * 0.132, 0.002, 0.152, 0.064, 0.118, 0.076).rotation.z = s * 0.34;
+  const body = joint(model, 0, 0.268, 0, (g) => {
+    sculpt(g, 0, 0.006, -0.016, 0.308, 0.264, 0.276, ivory, plump);
+    puff(g, ivory, 0, -0.022, -0.314, 0.129);
+    for (const s of sides) {
+      puff(g, ivory, 0.174 * s, -0.169, 0.13, 0.137, 0.099, 0.163).rotation.y = s * 0.17;
+      puff(g, ivory, 0.193 * s, 0.008, 0.183, 0.087, 0.127, 0.088).rotation.z = -s * 0.37;
     }
+    puff(g, 0xeaa393, 0, 0.115, 0.034, 0.298, 0.064, 0.255);
+    // A tiny bow sewn on the bib.
+    for (const s of sides) puff(g, rose, 0.064 * s, 0.075, 0.274, 0.074, 0.048, 0.041).rotation.z = s * 0.26;
+    puff(g, 0xffc595, 0, 0.077, 0.31, 0.037);
   });
-  const head = joint(body, 0, 0.298, 0.076, (g) => {
-    oval(g, white, 0, 0, 0, 0.312, 0.246, 0.252);
-    for (const s of [-1, 1]) {
-      oval(g, white, s * 0.173, -0.069, 0.062, 0.152, 0.129, 0.144);
-      oval(g, blush, s * 0.191, -0.057, 0.197, 0.053, 0.031, 0.02).rotation.y = 0.59 * s;
-      oval(g, 0xffe9e0, s * 0.041, -0.061, 0.239, 0.059, 0.049, 0.031);
-      oval(g, 0x673847, s * 0.017, -0.071, 0.268, 0.021, 0.007, 0.005).rotation.z = 0.42 * s;
-    }
-    oval(g, 0xea698a, 0, -0.026, 0.266, 0.029, 0.022, 0.019);
+  let surface;
+  const cheek = dyeBlend(ivory, petal);
+  const head = joint(body, 0, 0.34, 0.05, (g) => {
+    surface = face(g, 0.412, 0.312, 0.328, (x, y, z) => {
+      const blush = (Math.abs(x) - 0.56) ** 2 * 22 + (y + 0.34) ** 2 * 44;
+      return z > 0.45 ? cheek(Math.max(0, 1 - blush) * 0.84) : ivory;
+    });
+    smile(g, surface, -0.056, 0.05, 0xb96566);
   });
-  const blink = eyes(head, 0.133, 0.008, 0.226, 0.054, 0.91);
-  const ears = [-1, 1].map((s) =>
-    joint(head, s * 0.116, 0.171, -0.03, (g) => {
-      oval(g, white, 0, 0.184, 0, 0.097, 0.247, 0.078);
-      oval(g, 0xff9caa, 0, 0.193, 0.045, 0.059, 0.179, 0.042);
-      // A small mint sprig tucked behind one ear.
-      if (s === 1) {
-        oval(g, 0x62c25b, 0.069, 0.053, 0.059, 0.051, 0.124, 0.04).rotation.z = -0.89;
-        oval(g, 0xa4e359, -0.041, 0.068, 0.079, 0.049, 0.108, 0.035).rotation.z = 0.46;
-        oval(g, 0xffb035, 0.004, 0.015, 0.102, 0.046);
-      }
+  const blink = buttons(head, surface, 0.158, -0.043, 0.035, 0.91);
+  const ears = sides.map((s) =>
+    joint(head, 0.148 * s, 0.195, -0.048, (g) => {
+      sculpt(
+        g,
+        0,
+        0.142,
+        0,
+        0.11,
+        0.235,
+        0.083,
+        (x, y, z) => (z > 0.4 && x * x * 2.35 + y * y < 0.59 ? petal : ivory),
+        (x, y, z) => [x * (1 + 0.17 * y), y, z - 0.36 * y * y]
+      );
     })
   );
   function animate(t, motion = 0, joy = 0) {
-    const phase = t * 8.6;
-    const hop = Math.max(0, Math.sin(phase)) * (0.159 * motion + 0.191 * joy);
-    const crouch = Math.min(0, Math.sin(phase)) * (motion + joy) * 0.088;
-    body.scale.y = 1 + crouch + hop * 0.18;
-    body.position.y = 0.291 * body.scale.y + hop;
-    body.rotation.x = -0.1 * joy - 0.17 * Math.cos(phase) * motion;
-    head.position.y = 0.298 + 0.009 * Math.sin(t * 3.4);
-    head.rotation.set(-0.147 - 0.21 * joy, 0.15 * Math.sin(1.3 * t), -0.156 * joy + 0.057 * Math.sin(1.46 * t));
-    for (let i = 0; i < 2; i++) {
-      const twitch = Math.max(0, Math.sin(t * 1.7 + i * 2)) ** 9;
-      ears[i].rotation.z = (i ? -1 : 1) * (0.19 + 0.23 * twitch + 0.092 * i + hop);
-      ears[i].rotation.x = -0.13 - 0.49 * motion - 0.25 * joy + 0.7 * hop;
-    }
+    const wave = Math.sin(t * 8);
+    const hop = Math.max(0, wave) * (0.135 * motion + 0.122 * joy);
+    body.scale.y = 1 + Math.min(0, wave) * (0.074 * motion + 0.05 * joy) + hop * 0.26;
+    body.position.y = 0.268 * body.scale.y + hop;
+    body.rotation.x = -0.04 * joy - 0.07 * Math.cos(t * 8) * motion;
+    head.position.y = 0.34 + 0.006 * Math.sin(t * 3.5);
+    head.rotation.set(-0.144 - 0.164 * joy, 0.113 * Math.sin(t * 1.32), -0.12 * joy + 0.046 * Math.sin(t * 1.54));
+    ears[0].rotation.z = 0.15 + 0.19 * Math.max(0, Math.sin(t * 2)) ** 9 + hop;
+    ears[0].rotation.x = -0.16 - 0.32 * motion;
+    ears[1].rotation.z = -1.23 - 0.11 * Math.sin(t * 2) - hop + joy * 0.24;
+    ears[1].rotation.x = 0.38 + 0.05 * Math.cos(t * 2);
     blink(t, joy);
   }
   animate(0);
@@ -173,40 +297,53 @@ export function bunny() {
 }
 
 export function duck() {
-  const gold = 0xffdc45,
-    lemon = 0xffec81,
-    orange = 0xff8329;
+  const butter = 0xffd76b,
+    marigold = 0xffbe45;
   const model = new T.Group();
-  const body = joint(model, 0, 0.113, 0, (g) => {
-    oval(g, gold, 0, 0, -0.046, 0.264, 0.205, 0.36);
-    oval(g, lemon, 0, 0.069, -0.308, 0.135, 0.088, 0.194).rotation.x = 0.57;
-    oval(g, 0xfff3af, 0, -0.025, 0.137, 0.2, 0.161, 0.173);
+  const body = joint(model, 0, 0.135, 0, (g) => {
+    sculpt(
+      g,
+      0,
+      0,
+      -0.068,
+      0.343,
+      0.23,
+      0.42,
+      (x, y, z) => (y < 0.04 && z > 0.5 ? 0xffe598 : marigold),
+      (x, y, z) => [x, y + 0.46 * Math.max(0, -z) ** 4, z]
+    );
+    puff(g, butter, 0, 0.089, -0.393, 0.132, 0.094, 0.162).rotation.x = 0.56;
   });
-  const head = joint(body, 0, 0.288, 0.117, (g) => {
-    oval(g, lemon, 0, 0, 0, 0.254, 0.239, 0.236);
-    oval(g, gold, -0.019, 0.239, -0.04, 0.042, 0.115, 0.045).rotation.x = -0.66;
-    oval(g, lemon, 0.046, 0.222, -0.024, 0.029, 0.083, 0.036).rotation.z = -0.62;
-    for (const s of [-1, 1]) {
-      oval(g, blush, s * 0.163, -0.048, 0.172, 0.046, 0.024, 0.015).rotation.y = 0.65 * s;
-    }
-    oval(g, 0xea6028, 0, -0.083, 0.254, 0.102, 0.031, 0.096);
-    oval(g, orange, 0, -0.055, 0.262, 0.116, 0.035, 0.098);
-    for (const s of [-1, 1]) oval(g, 0xa94522, s * 0.037, -0.025, 0.267, 0.009, 0.007, 0.015);
+  let surface;
+  const cheek = dyeBlend(butter, 0xff9053);
+  const head = joint(body, 0, 0.281, 0.108, (g) => {
+    surface = face(g, 0.348, 0.29, 0.296, (x, y, z) => {
+      const d = 24 * (Math.abs(x) - 0.56) ** 2 + 36 * (y + 0.33) ** 2;
+      return z > 0.4 ? cheek(Math.max(0, 1 - d) * 0.9) : butter;
+    });
+    // Soft, upturned bill with just one line of dark thread.
+    sculpt(g, 0, -0.078, 0.294, 0.107, 0.05, 0.079, 0xfb8d42, (x, y, z) => [x, y + 0.28 * x * x, z]);
+    stitch(
+      g,
+      0xb45b30,
+      [-0.8, -0.6, -0.3, 0, 0.3, 0.6, 0.8].map((x) => [0.107 * x, -0.078 + 0.014 * x * x, 0.295 + 0.079 * Math.sqrt(1 - x * x)]),
+      0.004
+    );
+    puff(g, butter, -0.012, 0.277, 0, 0.056, 0.102, 0.051).rotation.z = 0.71;
+    puff(g, butter, 0.044, 0.275, -0.017, 0.043, 0.071, 0.036).rotation.z = -0.61;
   });
-  const blink = eyes(head, 0.112, 0.014, 0.21, 0.046, -0.61);
-  const wings = [-1, 1].map((s) =>
-    joint(body, s * 0.196, 0.084, -0.035, (g) => {
-      oval(g, lemon, s * 0.061, -0.067, -0.019, 0.081, 0.125, 0.205).rotation.x = 0.13;
-      oval(g, lemon, s * 0.07, -0.1, -0.127, 0.069, 0.081, 0.149).rotation.x = 0.41;
+  const blink = buttons(head, surface, 0.147, -0.04, 0.031, -0.61);
+  const wings = sides.map((s) =>
+    joint(body, s * 0.269, 0.067, -0.036, (g) => {
+      sculpt(g, s * 0.044, -0.061, -0.03, 0.104, 0.124, 0.248, butter, (x, y, z) => [x * (1 + 0.23 * z), y + 0.3 * z * z, z]);
     })
   );
   function animate(t, motion = 0, joy = 0) {
-    const paddle = Math.sin(t * 6) * motion;
-    const flap = 0.5 + 0.5 * Math.sin(18 * t);
-    body.position.y = 0.113 + 0.012 * Math.sin(t * 3) + 0.052 * joy;
-    body.rotation.set(0.033 * Math.sin(2 * t) - 0.085 * joy, 0.052 * paddle, 0.054 * paddle);
-    head.rotation.set(-0.04 + 0.072 * paddle - 0.29 * joy, 0.16 * Math.sin(1.9 * t), 0.061 * Math.sin(2.64 * t) + joy * 0.109);
-    for (let i = 0; i < 2; i++) wings[i].rotation.z = (i ? 1 : -1) * (0.06 + 0.053 * paddle + joy * (0.29 + 1.37 * flap));
+    const paddle = Math.sin(t * 5.4) * motion;
+    body.position.y = 0.135 + 0.013 * Math.sin(t * 3) + 0.034 * joy;
+    body.rotation.set(0.028 * Math.sin(t * 2) - 0.05 * joy, 0.054 * paddle, 0.059 * paddle);
+    head.rotation.set(-0.12 + 0.043 * paddle - 0.21 * joy, 0.17 * Math.sin(t * 1.7), 0.06 * Math.sin(t * 2) + joy * 0.126);
+    for (const [i, s] of sides.entries()) wings[i].rotation.z = s * (0.07 + 0.055 * paddle + joy * (0.79 + 0.56 * Math.sin(t * 12)));
     blink(t, joy);
   }
   animate(0);
